@@ -5,7 +5,7 @@
 **Show your keyboard, mouse and gamepad input on top of any app or game.**
 
 [![Platform: Windows 10/11](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d4.svg)](#download)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: Mixed](https://img.shields.io/badge/license-Mixed-orange.svg)](#license)
 
 by [Vaelit (NekoPoint)](https://github.com/NekoPoint)
 
@@ -102,4 +102,35 @@ Read the [contributing guide](CONTRIBUTING.md). For security problems, see [SECU
 
 ## License
 
-[MIT](LICENSE) © 2026 [Vaelit (NekoPoint)](https://github.com/NekoPoint).
+Inlay uses **component-specific licensing**. Different parts of the project may be
+covered by different licenses:
+
+- **Original Inlay materials** independently created by
+  [Vaelit (NekoPoint)](https://github.com/NekoPoint) are covered by the
+  [Vaelit Proprietary Software License](LICENSE-INLAY-Ukraine-v1.3.txt)
+  (VPSL), to the extent that Vaelit is legally entitled to license those
+  materials under its terms.
+- **Materials originating from
+  [Overlay Input](https://github.com/m51v5/overlay-input)** remain under the
+  MIT License wherever they are covered by the original MIT license. The
+  applicable MIT copyright and permission notices are provided in
+  [`LICENSE`](LICENSE).
+- **Other third-party materials** remain under their respective licenses.
+  See [`THIRD_PARTY_LICENSES.txt`](THIRD_PARTY_LICENSES.txt) for the notices
+  included with the release.
+
+### Modifying Inlay
+
+If you want to create a modified version of Inlay, check the license that
+applies to each component first. The MIT-licensed parts may be used under the
+permissions and conditions of the MIT License. That does **not** automatically
+give you permission to modify, extract, reuse, or redistribute original Inlay
+materials covered by the VPSL. Those materials remain subject to the VPSL.
+
+If your goal is to modify the original project on which Inlay is based, we
+recommend starting from the original
+[Overlay Input repository](https://github.com/m51v5/overlay-input) and
+following its MIT License.
+
+The VPSL does not replace or restrict permissions independently granted by
+the MIT License or any other applicable third-party license.
