@@ -3,7 +3,7 @@
 //! `GET /` is the page; `GET /frames` streams frames as `width u32 LE, height u32 LE, RGBA bytes`
 //! (straight alpha) until the page closes.
 
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{Ipv4Addr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
@@ -13,6 +13,8 @@ use anyhow::{Context, Result};
 use tiny_skia::Pixmap;
 
 pub const PORT: u16 = 7381;
+/// More than OBS ever needs; the rest are refused so stray clients can't pile up threads.
+const MAX_VIEWERS: usize = 4;
 
 const PAGE: &str = r#"<!doctype html>
 <html><head><meta charset="utf-8"><title>Inlay</title>
@@ -116,6 +118,8 @@ impl BrowserSource {
 
 fn serve(mut stream: TcpStream, shared: &Shared) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+    // A reader that stops reading gets dropped instead of holding its thread.
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
     let Some((path, host)) = request(&stream) else {
         return;
     };
@@ -136,7 +140,13 @@ fn serve(mut stream: TcpStream, shared: &Shared) {
             let _ = stream.write_all(PAGE.as_bytes());
         }
         "/frames" => {
-            shared.viewers.fetch_add(1, Ordering::Relaxed);
+            if shared.viewers.fetch_add(1, Ordering::Relaxed) >= MAX_VIEWERS {
+                shared.viewers.fetch_sub(1, Ordering::Relaxed);
+                let _ = stream.write_all(
+                    b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                );
+                return;
+            }
             stream_frames(stream, shared);
             shared.viewers.fetch_sub(1, Ordering::Relaxed);
         }
@@ -195,7 +205,7 @@ fn peer_closed(stream: &TcpStream) -> bool {
 
 /// Request path and Host header; `None` for anything that isn't a readable GET.
 fn request(stream: &TcpStream) -> Option<(String, String)> {
-    let mut reader = BufReader::new(stream);
+    let mut reader = BufReader::new(stream.take(8192));
     let mut line = String::new();
     reader.read_line(&mut line).ok()?;
     let mut parts = line.split_whitespace();
@@ -221,7 +231,6 @@ fn request(stream: &TcpStream) -> Option<(String, String)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::Read;
 
     fn get(path: &str, host: &str) -> String {
         let mut s = TcpStream::connect((Ipv4Addr::LOCALHOST, PORT)).unwrap();
