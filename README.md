@@ -43,7 +43,7 @@ Get the zip from the Releases page of this repository.
 
 | File | Contents |
 |---|---|
-| `inlay-<version>-windows-x64.zip` | `inlay.exe`, `LICENSE`, `THIRD_PARTY_LICENSES.txt` |
+| `inlay-<version>-windows-x64.zip` | `inlay.exe`, `LICENSE-MIT`, `LICENSE-VPSL`, `THIRD_PARTY_LICENSES.html` |
 
 Unzip it into its own folder and run `inlay.exe`.
 
@@ -65,7 +65,7 @@ Unzip it into its own folder and run `inlay.exe`.
 
 ## Privacy
 
-Inlay only draws your input. It has no network code, sends nothing anywhere, and doesn't save what you type. Details are in [SECURITY.md](SECURITY.md).
+Inlay only draws your input. It sends nothing off your PC (the only server is the OBS Browser Source on `127.0.0.1`) and doesn't save what you type. Details are in [SECURITY.md](SECURITY.md).
 
 ---
 
@@ -93,7 +93,7 @@ cargo run --release
 ## Notes
 
 - Profiles, settings and logs live next to the exe (`profiles/`, `settings.toml`, `state.toml`, `logs/`). To remove every trace, turn off **Start with Windows** in Settings, then delete the folder.
-- Third-party licenses are in `THIRD_PARTY_LICENSES.txt` in the zip.
+- Third-party licenses are in `THIRD_PARTY_LICENSES.html` in the zip.
 
 ---
 
@@ -110,16 +110,16 @@ covered by different licenses:
 
 - **Original Inlay materials** independently created by
   [Vaelit (NekoPoint)](https://github.com/NekoPoint) are covered by the
-  [Vaelit Proprietary Software License](LICENSE-INLAY-Ukraine-v1.3.txt)
+  [Vaelit Proprietary Software License](LICENSE-VPSL)
   (VPSL), to the extent that Vaelit is legally entitled to license those
   materials under its terms.
 - **Materials originating from
   [Overlay Input](https://github.com/m51v5/overlay-input)** remain under the
   MIT License wherever they are covered by the original MIT license. The
   applicable MIT copyright and permission notices are provided in
-  [`LICENSE`](LICENSE).
+  [`LICENSE-MIT`](LICENSE-MIT).
 - **Other third-party materials** remain under their respective licenses.
-  See [`THIRD_PARTY_LICENSES.txt`](THIRD_PARTY_LICENSES.html) for the notices
+  See [`THIRD_PARTY_LICENSES.html`](THIRD_PARTY_LICENSES.html) for the notices
   included with the release.
 
 ### Modifying Inlay

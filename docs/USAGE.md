@@ -21,7 +21,7 @@ Put `inlay.exe` in its own folder and run it. The app window opens by itself the
 | `state.toml` | What the app remembers: last profile and where the overlay shows |
 | `logs/` | One file per day (`inlay-YYYY-MM-DD.log`), the last 30 days kept. Only warnings and errors are logged; each line has the local time and its UTC offset, e.g. `2026-10-14 21:44:28.820 +03:00` |
 
-The exe is all you need; the zip's `LICENSE` and `THIRD_PARTY_LICENSES.txt` are there for reference. Every start puts back whatever is missing: `settings.toml`, `state.toml` and `profiles/default.toml`. Example profiles you delete stay deleted, and nothing that exists is ever overwritten.
+The exe is all you need; the zip's `LICENSE-MIT`, `LICENSE-VPSL` and `THIRD_PARTY_LICENSES.html` are there for reference. Every start puts back whatever is missing: `settings.toml`, `state.toml` and `profiles/default.toml`. Example profiles you delete stay deleted, and nothing that exists is ever overwritten.
 
 **Later starts:** Inlay starts in the tray and shows the last profile you used, else `default.toml`. To open the window at every start, tick **Open this window when Inlay starts** on the Settings page. To open it once from the command line, use `inlay.exe --window`.
 
@@ -92,7 +92,7 @@ Open it from the gear in the top bar.
 
 ### About
 
-Shows the name and version, a short description, and links to **What's new**, the **Source code**, and **Open logs folder**. The license is in `LICENSE`.
+Shows the name and version, a short description, and links to **What's new**, the **Source code**, and **Open logs folder**. The licenses are in `LICENSE-MIT` and `LICENSE-VPSL`.
 
 ---
 

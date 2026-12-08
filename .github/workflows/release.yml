@@ -35,9 +35,9 @@ jobs:
       - name: Build
         run: cargo build --release --locked
       - name: Third-party licenses
-        run: cargo about generate --config scripts/licenses/about.toml --locked -o THIRD_PARTY_LICENSES.txt scripts/licenses/about.hbs
+        run: cargo about generate --config scripts/licenses/about.toml --locked -o THIRD_PARTY_LICENSES.html scripts/licenses/about.hbs
       - name: Package
-        run: Compress-Archive -Path target/release/inlay.exe, LICENSE, THIRD_PARTY_LICENSES.txt -DestinationPath $env:ZIP
+        run: Compress-Archive -Path target/release/inlay.exe, LICENSE-MIT, LICENSE-VPSL, THIRD_PARTY_LICENSES.html -DestinationPath $env:ZIP
       - name: Publish
         run: gh release create $env:GITHUB_REF_NAME $env:ZIP --title "Inlay $env:GITHUB_REF_NAME" --generate-notes --draft
         env:

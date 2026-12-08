@@ -31,4 +31,4 @@ The app is Windows-only, so you'll need Windows 10/11 and Rust 1.95 or newer. Th
 - **No input hooks or injection.** The overlay only reads input passively, and it should stay that way.
 - **Keep comments short:** one line that says why, not what.
 
-By contributing, you agree that your work is released under the [MIT License](LICENSE).
+By contributing, you agree that your work is released under the [MIT License](LICENSE-MIT).

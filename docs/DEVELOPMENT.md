@@ -67,7 +67,7 @@ Replace `0.2.0` with the new version.
    git tag v0.2.0
    git push origin v0.2.0
    ```
-6. Wait for the Release workflow. It builds the exe, zips it with `LICENSE` and `THIRD_PARTY_LICENSES.txt` as `inlay-v0.2.0-windows-x64.zip`, and publishes a GitHub Release.
+6. Wait for the Release workflow. It builds the exe, zips it with `LICENSE-MIT`, `LICENSE-VPSL` and `THIRD_PARTY_LICENSES.html` as `inlay-v0.2.0-windows-x64.zip`, and creates a draft GitHub Release. Publish it after step 8.
 7. Write the notes. Generated notes only list merged pull requests, so they're nearly empty for commits pushed straight to `main`. Click **Edit** on the release, or run:
    ```
    gh release edit v0.2.0 --notes-file notes.md
@@ -91,7 +91,7 @@ git push origin --delete v0.2.0
 
 ```
 cargo install cargo-about --locked --features cli
-cargo about generate --config scripts/licenses/about.toml --locked -o THIRD_PARTY_LICENSES.txt scripts/licenses/about.hbs
+cargo about generate --config scripts/licenses/about.toml --locked -o THIRD_PARTY_LICENSES.html scripts/licenses/about.hbs
 ```
 
 ## Tests and measurements

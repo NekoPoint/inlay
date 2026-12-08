@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1
+
+The first build with everything listed under 0.2.0: the `v0.2.0` tag was made before the new start screen, the OBS Browser Source and the mouse side button fix.
+
+### Changed
+
+- Licensing is now per component: see [License](README.md#license). The zip includes `LICENSE-MIT`, `LICENSE-VPSL` and the third-party licenses as an HTML page.
+
 ## 0.2.0
 
 First release of Inlay.
