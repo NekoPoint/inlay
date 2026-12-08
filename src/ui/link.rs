@@ -21,7 +21,6 @@ pub enum ToOverlay {
     /// Register and save the show/hide hotkey; empty = none.
     SetHotkey(String),
     SetDisplay(Display),
-    SetWindowBackground([u8; 3]),
     SetHideFromCapture(bool),
     SetShowWindowAtStart(bool),
     /// Quit the whole app; the window has already asked about unsaved changes.
@@ -51,7 +50,7 @@ pub struct Status {
     pub hotkey_registered: bool,
     pub display: Display,
     pub hide_from_capture: bool,
-    pub window_background: [u8; 3],
+    pub obs_url: Option<String>,
     pub show_window_at_start: bool,
 }
 

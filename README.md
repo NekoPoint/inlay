@@ -24,11 +24,11 @@ Inlay is a transparent, click-through input overlay for Windows. It's a single n
 - **Stays out of the way:** always on top, with no background, and clicks go straight through it. Opacity is adjustable, separately for outlines and for what you press.
 - **Styles:** Classic Outline, Modern, Minimal, Neon, Flat, Glass and Gaming for the keyboard; Base, Minimal Outline, Solid, Cyber and Modern Gaming for the mouse, picked separately. Every style can be fine-tuned: colors, shape, depth, glow, font and sizes.
 - **Profiles:** build layouts from widgets in rows and columns, or drag widgets and single keys on a canvas in Arrange mode, with undo, grid and snap. Hide single keys or whole key groups. Saved changes apply at once.
-- **Ready for OBS:** show it on screen, in a window for a color key, or on screen but left out of recordings.
+- **Ready for OBS:** add it as a Browser Source with real transparency (no window to keep open, no color key), or show it on screen but leave it out of recordings.
 
-| Home | Profiles |
+| Profiles | Editor |
 |---|---|
-| ![Home page: where the overlay shows, and its profile](docs/images/home.png) | ![Profiles page: placement, layout and live previews](docs/images/profiles.png) |
+| ![Start screen: where the overlay shows, OBS address and profile cards](docs/images/home.png) | ![Profile editor: widgets, arrange and placement with a live preview](docs/images/profiles.png) |
 
 | Styles | Arrange |
 |---|---|
@@ -55,8 +55,8 @@ Unzip it into its own folder and run `inlay.exe`.
 ## Quick start
 
 1. Start `inlay.exe`. The overlay appears at the bottom left, and the app window opens on the first run.
-2. On **Home**, choose where the overlay shows and which profile it uses.
-3. On **Profiles**, move it, resize it, and pick its widgets. Press **Save** when you're done.
+2. On the start screen, choose where the overlay shows and press **Show** on a profile. For OBS, copy the Browser Source address.
+3. Click a profile card to edit it: widgets, arrange, placement. Press **Save** when you're done.
 4. On **Styles**, pick how the keyboard and the mouse look.
 5. Close the window. The overlay keeps running in the tray: double-click the tray icon to reopen the window, and press `Ctrl+Alt+F12` to hide or show the overlay.
 

@@ -19,9 +19,11 @@ use crate::dialog;
 use crate::input::gamepad::GamepadThreads;
 use crate::input::{self, InputEvent, InputState, PadEvent};
 use crate::overlay::{
-    ColorWindow, ForegroundWatcher, OverlayWindow, take_display_changed, take_open_window_requested,
+    BrowserSource, ForegroundWatcher, OverlayWindow, take_display_changed,
+    take_open_window_requested,
 };
 use crate::profile::{self, Profile};
+use crate::render::composite_layers;
 use crate::render::glow::GlowCache;
 use crate::scene::Scene;
 use crate::settings::{self, Display, Output, Settings, State};
@@ -104,8 +106,8 @@ pub struct App {
     state: State,
     /// Nothing shows and input isn't read; `state.output` is where it comes back.
     hidden: bool,
-    /// Shows the overlay on a solid color, for OBS; only in `Display::Window`.
-    color_window: Option<ColorWindow>,
+    /// OBS Browser Source; `None` if its port was taken.
+    browser: Option<BrowserSource>,
     /// App window process; only exists while it runs.
     app_window: Option<WindowProcess>,
     /// The scene on screen is an unsaved preview, not `active_profile`.
@@ -148,7 +150,9 @@ impl App {
             app_window: None,
             state: State::default(),
             hidden: false,
-            color_window: None,
+            browser: BrowserSource::start()
+                .inspect_err(|e| tracing::error!("OBS browser source: {e:#}"))
+                .ok(),
             previewing: false,
             reload_at: None,
             slow_frames: (0, Default::default(), Instant::now()),
@@ -218,16 +222,9 @@ impl App {
 
     /// Shows the overlay on the screen or in its window, or hides it. Only hiding stops reading input.
     fn set_display(&mut self, event_loop: &ActiveEventLoop, display: Display) {
-        let mut display = display;
-        if display == Display::Window && !self.open_color_window(event_loop) {
-            display = Display::Screen;
-        }
-        if display != Display::Window {
-            self.close_color_window();
-        }
         match display {
             Display::Screen => self.state.output = Output::Screen,
-            Display::Window => self.state.output = Output::Window,
+            Display::Obs => self.state.output = Output::Obs,
             Display::Hidden => {}
         }
         if let Some(window) = &mut self.window {
@@ -274,16 +271,6 @@ impl App {
         self.set_display(event_loop, display);
     }
 
-    fn set_window_background(&mut self, color: [u8; 3]) {
-        self.state.window_background = color;
-        if let Some(window) = &mut self.color_window {
-            window.set_background(color);
-        }
-        self.dirty = true;
-        self.save_state();
-        self.send_status();
-    }
-
     fn set_hide_from_capture(&mut self, hide: bool) {
         self.state.hide_from_capture = hide;
         if let Some(window) = &self.window {
@@ -298,35 +285,6 @@ impl App {
         match &self.app_window {
             Some(app_window) => app_window.send(&ToWindow::Quit),
             None => event_loop.exit(),
-        }
-    }
-
-    /// Opens the overlay window at its remembered size (else the overlay's), or brings it to the front.
-    fn open_color_window(&mut self, event_loop: &ActiveEventLoop) -> bool {
-        if let Some(window) = &self.color_window {
-            window.focus();
-            return true;
-        }
-        let size = self.state.window_size.unwrap_or_else(|| {
-            self.pixmap
-                .as_ref()
-                .map_or([960, 540], |p| [p.width().max(320), p.height().max(180)])
-        });
-        match ColorWindow::open(event_loop, size, self.state.window_background) {
-            Ok(window) => {
-                self.color_window = Some(window);
-                true
-            }
-            Err(e) => {
-                tracing::error!("overlay window: {e:#}");
-                false
-            }
-        }
-    }
-
-    fn close_color_window(&mut self) {
-        if let Some(window) = self.color_window.take() {
-            self.state.window_size = Some(window.size());
         }
     }
 
@@ -491,7 +449,7 @@ impl App {
             hotkey_registered: self.hotkey.is_some(),
             display: self.display(),
             hide_from_capture: self.state.hide_from_capture,
-            window_background: self.state.window_background,
+            obs_url: self.browser.as_ref().map(|_| BrowserSource::url()),
             show_window_at_start: self.settings.show_window_at_start,
         }));
     }
@@ -508,10 +466,6 @@ impl App {
             ToOverlay::SetHotkey(spec) => self.save_hotkey(&spec),
             ToOverlay::SetDisplay(display) => {
                 self.set_display(event_loop, display);
-                Ok(())
-            }
-            ToOverlay::SetWindowBackground(color) => {
-                self.set_window_background(color);
                 Ok(())
             }
             ToOverlay::SetHideFromCapture(hide) => {
@@ -711,20 +665,19 @@ impl App {
         else {
             return Ok(());
         };
-        if !window.is_visible() && self.color_window.is_none() {
+        // In OBS-only mode keep the last frame ready for a page that connects later.
+        let streaming = !self.hidden
+            && self
+                .browser
+                .as_ref()
+                .is_some_and(|b| b.watched() || self.state.output == Output::Obs);
+        if !window.is_visible() && !streaming {
             self.animating = false;
             self.dirty = false;
             return Ok(());
         }
         let started = Instant::now();
         scene.tick(now);
-        if let Some(color_window) = &mut self.color_window {
-            color_window.render(scene, &mut self.glow, now)?;
-            self.frame_parts = (started.elapsed(), Duration::ZERO);
-            self.animating = scene.is_animating(now);
-            self.dirty = false;
-            return Ok(());
-        }
         pixmap.fill(Color::TRANSPARENT);
         let dpi = window.scale();
         if let Some(layer) = &mut self.highlight {
@@ -744,7 +697,19 @@ impl App {
         );
         let highlight = self.highlight.as_ref().zip(scene.highlight_opacity);
         let drawn = Instant::now();
-        window.present(pixmap, highlight, scene.anchor, offset, scene.opacity)?;
+        if streaming && let Some(browser) = &self.browser {
+            match highlight {
+                Some((layer, highlight_opacity)) => {
+                    let mut frame = pixmap.clone();
+                    composite_layers(&mut frame, pixmap, scene.opacity, layer, highlight_opacity);
+                    browser.send(&frame, 1.0);
+                }
+                None => browser.send(pixmap, scene.opacity),
+            }
+        }
+        if window.is_visible() {
+            window.present(pixmap, highlight, scene.anchor, offset, scene.opacity)?;
+        }
         self.frame_parts = (drawn - started, drawn.elapsed());
 
         self.animating = scene.is_animating(now);
@@ -804,22 +769,9 @@ impl ApplicationHandler<UserEvent> for App {
 
     fn resumed(&mut self, _event_loop: &ActiveEventLoop) {}
 
-    fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
-        if let Some(window) = &self.color_window {
-            self.state.window_size = Some(window.size());
-            self.save_state();
-        }
-    }
+    fn exiting(&mut self, _event_loop: &ActiveEventLoop) {}
 
-    fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
-        if self.color_window.as_ref().is_some_and(|w| w.id() == id) {
-            match event {
-                WindowEvent::CloseRequested => self.set_display(event_loop, Display::Hidden),
-                WindowEvent::Resized(_) | WindowEvent::RedrawRequested => self.dirty = true,
-                _ => {}
-            }
-        }
-    }
+    fn window_event(&mut self, _: &ActiveEventLoop, _: WindowId, _: WindowEvent) {}
 
     fn device_event(&mut self, _: &ActiveEventLoop, _: DeviceId, event: DeviceEvent) {
         if let Some(event) = input::from_device_event(&event) {

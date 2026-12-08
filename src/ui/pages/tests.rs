@@ -16,7 +16,7 @@ pub(super) fn host(profiles: &[&str]) -> HostView {
         default_hotkey: "Ctrl+Alt+F12",
         display: crate::settings::Display::Screen,
         hide_from_capture: false,
-        window_background: [255, 0, 255],
+        obs_url: Some("http://127.0.0.1:7381/".into()),
         show_window_at_start: false,
         start_with_windows: false,
     }
@@ -82,6 +82,10 @@ impl AppUi {
                 }
                 Command::Render { profile, sample } => render(profile, *sample),
                 Command::Arrange(profile) => arrange(profile),
+                Command::Thumbnail(_) => {
+                    let value: toml::Value = toml::from_str(text).unwrap();
+                    render(&serde_json::to_value(value).unwrap(), true)
+                }
                 _ => Ok(Reply::Done),
             };
             seen.push(command.clone());
@@ -212,28 +216,37 @@ fn every_page_draws() {
 }
 
 #[test]
-fn sidebar_switches_pages() {
+fn top_bar_tabs_and_cards_switch_pages() {
     let text = std::fs::read_to_string("assets/profiles/default.toml").unwrap();
     let host = host(&["default"]);
     let ctx = context();
     let mut state = AppUi::new();
     frame(&ctx, &mut state, &host, &text, Vec::new());
     let mut pages = Vec::new();
-    for y in (40..260).step_by(4) {
-        click(&ctx, &mut state, &host, &text, egui::pos2(60.0, y as f32));
+    for x in (0..400).step_by(8) {
+        click(&ctx, &mut state, &host, &text, egui::pos2(x as f32, 26.0));
         if pages.last() != Some(&state.page) {
             pages.push(state.page);
         }
     }
-    for page in [
-        Page::Home,
-        Page::Profiles,
-        Page::Styles,
-        Page::Settings,
-        Page::About,
-    ] {
-        assert!(pages.contains(&page));
+    assert!(
+        pages.contains(&Page::Home) && pages.contains(&Page::Styles),
+        "{}",
+        pages.len()
+    );
+
+    state.page = Page::Home;
+    frame(&ctx, &mut state, &host, &text, Vec::new());
+    for y in (60..700).step_by(8) {
+        click(&ctx, &mut state, &host, &text, egui::pos2(120.0, y as f32));
+        if state.page == Page::Profiles {
+            break;
+        }
     }
+    assert!(
+        state.page == Page::Profiles,
+        "a profile card opens the editor"
+    );
 }
 
 #[test]
@@ -271,14 +284,14 @@ fn a_style_card_restyles_the_working_copy() {
 fn home_tiles_ask_for_each_display() {
     use crate::settings::Display;
     // Screen is on already, so its tile asks for nothing; the others sit further right.
-    let window = commands_down_column(Page::Home, 680.0);
+    let window = commands_down_column(Page::Home, 464.0);
     assert!(
         window
             .iter()
-            .any(|c| matches!(c, Command::SetDisplay(Display::Window))),
+            .any(|c| matches!(c, Command::SetDisplay(Display::Obs))),
         "{window:?}"
     );
-    let hidden = commands_down_column(Page::Home, 970.0);
+    let hidden = commands_down_column(Page::Home, 754.0);
     assert!(
         hidden
             .iter()
@@ -295,7 +308,7 @@ fn home_tiles_ask_for_each_display() {
 
 #[test]
 fn settings_switches_ask_for_their_setting() {
-    let seen = commands_down_column(Page::Settings, 1072.0);
+    let seen = commands_down_column(Page::Settings, 856.0);
     for (name, found) in [
         (
             "hide from recordings",

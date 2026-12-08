@@ -14,7 +14,6 @@ use crate::ui::host::{Command, HostView, Outcome, name_problem};
 
 /// The form needs this much width; the screen preview only shows if it leaves that much.
 const FORM_MIN_WIDTH: f32 = 540.0;
-const LIST_WIDTH: f32 = 220.0;
 const SCREEN_DEFAULT_WIDTH: f32 = 340.0;
 const SCREEN_MIN_WIDTH: f32 = 300.0;
 
@@ -53,17 +52,6 @@ impl AppUi {
                 .show(ui, |ui| self.save_bar(ui, host));
         }
 
-        egui::Panel::left("side")
-            .resizable(false)
-            .exact_size(LIST_WIDTH)
-            .frame(
-                Frame::new()
-                    .fill(BG)
-                    .stroke(Stroke::new(1.0, BORDER))
-                    .inner_margin(Margin::symmetric(S2 as i8, S5 as i8)),
-            )
-            .show(ui, |ui| self.profile_list(ui, host));
-
         let room = ui.available_width();
         if let Some(profile) = &self.profile
             && room >= FORM_MIN_WIDTH + SCREEN_DEFAULT_WIDTH
@@ -101,53 +89,6 @@ impl AppUi {
             });
     }
 
-    pub(super) fn profile_list(&mut self, ui: &mut Ui, host: &HostView) {
-        ui.horizontal(|ui| {
-            ui.add_space(S2);
-            ui.label(semibold("Profiles", HEADING));
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui
-                    .add(egui::Button::new(glyph(icon::FOLDER, ICON - 2.0, MUTED)).frame(false))
-                    .on_hover_text("Open profiles folder")
-                    .clicked()
-                {
-                    self.commands.push(Command::OpenProfilesFolder);
-                }
-                if ui
-                    .add(egui::Button::new(glyph(icon::ADD, ICON - 2.0, MUTED)).frame(false))
-                    .on_hover_text("New profile")
-                    .clicked()
-                {
-                    self.start_naming(NamingMode::New);
-                }
-            });
-        });
-        ui.add_space(S3);
-        egui::ScrollArea::vertical().show(ui, |ui| {
-            ui.spacing_mut().item_spacing.y = 2.0;
-            if host.profiles.is_empty() {
-                ui.label(muted("No profiles yet."));
-            }
-            let dirty = self.dirty();
-            for name in &host.profiles {
-                let selected = self.selected.as_deref() == Some(name.as_str());
-                let active = host.active.as_deref() == Some(name.as_str());
-                let mark = if selected && dirty {
-                    Some((ACCENT, "unsaved changes"))
-                } else if active {
-                    Some((GREEN_LIGHT, "on the overlay"))
-                } else {
-                    None
-                };
-                let code = if active { icon::SCREEN } else { icon::DOCUMENT };
-                let row = super::nav_item(ui, selected, code, name, mark).on_hover_text(name);
-                if row.clicked() && !selected {
-                    self.open(name.clone());
-                }
-            }
-        });
-    }
-
     pub(super) fn main(&mut self, ui: &mut Ui, host: &HostView) {
         ui.set_max_width(ui.available_width().min(900.0));
         if let Some(name) = self.selected.clone() {
@@ -165,19 +106,17 @@ impl AppUi {
 
         match &mut self.profile {
             Some(profile) => {
-                let mut mode = self.arrange.open as usize;
-                if segmented(ui, &mut mode, &["Options", "Arrange"]) {
-                    self.arrange.open = mode == 1;
-                }
+                segmented(ui, &mut self.tab, &["Widgets", "Arrange", "Placement"]);
+                self.arrange.open = self.tab == 1;
                 ui.add_space(S3);
-                if self.arrange.open {
-                    if let Some(command) = self.arrange.show(ui, profile) {
-                        self.commands.push(command);
+                match self.tab {
+                    0 => self.layout.show(ui, profile, &self.forms),
+                    1 => {
+                        if let Some(command) = self.arrange.show(ui, profile) {
+                            self.commands.push(command);
+                        }
                     }
-                } else {
-                    placement::show(ui, profile, &self.forms, host);
-                    ui.add_space(S4);
-                    self.layout.show(ui, profile, &self.forms);
+                    _ => placement::show(ui, profile, &self.forms, host),
                 }
                 ui.add_space(S5);
             }
@@ -209,7 +148,18 @@ impl AppUi {
             ui.set_min_height(CONTROL_HEIGHT);
             // Narrow windows keep only the icons, and long names give way to the buttons.
             let compact = ui.available_width() < 680.0;
-            let name_width = (ui.available_width() - if compact { 260.0 } else { 460.0 }).max(80.0);
+            let name_width = (ui.available_width() - if compact { 300.0 } else { 500.0 }).max(80.0);
+            if ui
+                .add(
+                    egui::Button::new(glyph(icon::BACK, ICON - 2.0, MUTED))
+                        .frame(false)
+                        .min_size(vec2(CONTROL_HEIGHT, CONTROL_HEIGHT)),
+                )
+                .on_hover_text("All profiles")
+                .clicked()
+            {
+                self.page = super::Page::Home;
+            }
             ui.scope(|ui| {
                 ui.set_max_width(name_width);
                 ui.add(egui::Label::new(semibold(name, TITLE)).truncate());

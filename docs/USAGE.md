@@ -18,7 +18,7 @@ Put `inlay.exe` in its own folder and run it. The app window opens by itself the
 |---|---|
 | `profiles/` | Your overlay layouts, starting with `default` (movement ring above keyboard and mouse) and `gamepad` |
 | `settings.toml` | The show/hide hotkey and the start option |
-| `state.toml` | What the app remembers: last profile, where the overlay shows, window size and background |
+| `state.toml` | What the app remembers: last profile and where the overlay shows |
 | `logs/` | One file per day (`inlay-YYYY-MM-DD.log`), the last 30 days kept. Only warnings and errors are logged; each line has the local time and its UTC offset, e.g. `2026-10-14 21:44:28.820 +03:00` |
 
 The exe is all you need; the zip's `LICENSE` and `THIRD_PARTY_LICENSES.txt` are there for reference. Every start puts back whatever is missing: `settings.toml`, `state.toml` and `profiles/default.toml`. Example profiles you delete stay deleted, and nothing that exists is ever overwritten.
@@ -38,21 +38,23 @@ The exe is all you need; the zip's `LICENSE` and `THIRD_PARTY_LICENSES.txt` are 
 
 Double-click the tray icon to open it, or use the icon's **Open** item. Closing the window leaves the overlay running.
 
-### Home
+### Profiles (start screen)
 
-![Home page](images/home.png)
+![Profiles start screen](images/home.png)
+
+The top bar has **Profiles**, **Styles**, the overlay's status, and the gear menu with Settings, About and **Quit Inlay** (it asks first if you have unsaved changes).
 
 Picks where the overlay shows:
 
 | Choice | What it does |
 |---|---|
 | On screen | The overlay on your screen, over everything (default) |
-| In a window | The overlay in a normal window instead, for OBS (see [Using it with OBS](#using-it-with-obs)) |
+| Only in OBS | Nothing on your screen; OBS shows it through a Browser Source (see [Using it with OBS](#using-it-with-obs)) |
 | Hidden | Nothing shows, and *all input capture stops* |
 
-Home also picks the profile on the overlay, and has **Quit Inlay**, which asks first if you have unsaved changes.
+Below are your profiles as cards, each with a picture of its overlay. **Show** puts a profile on the overlay; clicking a card opens it in the editor. **New profile** starts from the starter layout.
 
-### Profiles
+### Profile editor
 
 ![Profiles page](images/profiles.png)
 
@@ -79,11 +81,12 @@ Saving rewrites the profile file, so comments you typed by hand in that file are
 
 ### Settings
 
+Open it from the gear in the top bar.
+
 ![Settings page](images/settings.png)
 
 - **Show/hide hotkey:** `Ctrl+Alt+F12` by default. Press **Change**, then the new keys; it applies at once. You can also edit `settings.toml` and restart.
 - **Hide from recordings:** with the overlay on screen, you see it, but screen recordings and screenshots don't.
-- **Window background:** the color behind the overlay in its window.
 - **Open this window when Inlay starts**
 - **Start with Windows:** adds Inlay to your Windows startup apps. If you move the exe, tick it again.
 
@@ -112,26 +115,23 @@ When a profile's `name` differs from its file name, the tray shows both, e.g. `F
 
 ## Using it with OBS
 
-**On your screen and in OBS:** choose On screen. OBS Display Capture already shows it.
+Inlay serves the overlay at `http://127.0.0.1:7381/` with real transparency, so OBS needs no window and no color key. The address is on the start screen, with a Copy button. It only answers this PC.
+
+**Add it once:** in OBS, Sources → **+** → **Browser**, paste the address, set the width and height to your canvas (for example 1920 × 1080) and untick *Shutdown source when not visible*. The overlay keeps its own size and sits in the middle; move and scale the source like any other.
+
+**On your screen and in OBS:** choose On screen. The Browser Source shows it too, and so does Display Capture.
 
 **Only on your screen:** also tick **Hide from recordings** on the Settings page. Display Capture, screenshots and screen sharing then leave the overlay out.
 
-**Only in OBS:**
+**Only in OBS:** choose **Only in OBS** on the start screen. Nothing shows on your screen, and the Browser Source keeps drawing. The hotkey hides and shows it as usual.
 
-1. On Home, choose **In a window**. The overlay moves from your screen to a window, on magenta. Resize it and the overlay redraws sharp at that size.
-2. In OBS, add **Window Capture**, pick `Inlay — Window`, and set the capture method to **Windows 10 (1903 and up)**.
-3. Right-click the source → **Filters** → add **Color Key** with key color magenta, or **Chroma Key** for softer edges.
-4. Put the window behind your game or on another monitor. Don't minimize it: Windows stops drawing minimized windows.
-
-**Background color** (Settings page, or Home while the window is showing): magenta is the default because pressed keys and the movement ring are green, which a green key would cut out. Any color works if your key filter matches it. Black needs no key filter: set the source's blending mode to **Screen** (right-click → Blending Mode). Glows then look right, and the dark key fills disappear.
-
-The window draws at full opacity, so use OBS's own opacity setting. Closing it hides the overlay. The hotkey hides it and brings it back where it was, and the next start shows it where it was, at the same window size.
+If Inlay was closed, OBS shows nothing and reconnects by itself once Inlay starts again. If port 7381 is taken by another program, the address row says so.
 
 ---
 
 ## Profile files
 
-Each `.toml` file in `profiles/` is one overlay layout. Use the Profiles page, or write the file by hand. Saving the file applies it immediately. If you save a file with a mistake, the error goes to the log and the current layout stays on screen.
+Each `.toml` file in `profiles/` is one overlay layout. Use the profile editor, or write the file by hand. Saving the file applies it immediately. If you save a file with a mistake, the error goes to the log and the current layout stays on screen.
 
 ```toml
 name = "FPS"

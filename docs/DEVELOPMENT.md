@@ -142,7 +142,7 @@ gamepad threads (gilrs, hidapi) ──► InputEvent ─┐  EventLoopProxy
 main thread (winit loop, App)
   raw input ─► InputEvent ─► InputState
   Profile ─► Scene (layout + widgets: on_input, tick, draw)
-  Scene ─► tiny-skia Pixmap ─► overlay window  or  overlay color window
+  Scene ─► tiny-skia Pixmap ─► overlay window  and/or  OBS Browser Source (localhost stream)
   tray, hotkey, profile file watcher
        ▲
        │  JSON lines over the child's stdin/stdout
@@ -155,9 +155,10 @@ app window process (inlay.exe --ui, eframe)
 - **Redraws:** only when input arrives or an animation runs, at most once per monitor refresh. Otherwise the loop sleeps.
 - **Static layers:** outlines and labels are drawn once per scale into a cached layer, then copied as runs of non-empty pixels. Only lit parts are redrawn each frame. Drawing everything every frame was the main cause of input lag.
 - **Split opacity:** with `highlight_opacity`, pressed fills and glows go to a second layer, and the two blend in one pass when presenting.
-- **Display:** on screen, in a window or hidden. Only Hide stops reading input: raw input is unregistered and gamepad readers pause.
+- **Display:** on screen, only in OBS or hidden. Only Hide stops reading input: raw input is unregistered and gamepad readers pause.
 - **App window:** its own process, so the graphics driver and egui never load into the overlay, and closing the window frees all of it. The overlay starts it and owns the pipes; a closed pipe means the other side is gone, crash included. If the window goes, its preview ends; if the overlay goes, the window exits. The UI emits `Command`s, and replies from the overlay come back in order. The working copy is a JSON tree, so an unset option stays unset and is left out of the saved file.
-- **App window pages:** Home, Profiles, Settings and About share one `AppUi`, so unsaved edits survive switching pages. The overlay writes `settings.toml` and `state.toml`, so the window asks it to change them instead of writing them itself; "Start with Windows" is the exception, as it lives in the registry.
+- **OBS Browser Source:** `overlay/browser.rs` serves a page and a raw RGBA frame stream on `127.0.0.1:7381` (std `TcpListener`, a thread per viewer, Host header checked against DNS rebinding). Frames are drawn only while a page reads them or the mode is *Only in OBS*.
+- **App window pages:** the start screen (profile cards), the profile editor, Styles, Settings and About share one `AppUi`, so unsaved edits survive switching pages. The overlay writes `settings.toml` and `state.toml`, so the window asks it to change them instead of writing them itself; "Start with Windows" is the exception, as it lives in the registry.
 - **Validation:** the app window and the overlay run the same `Profile::parse` and `Scene::build`, so the window can't save a profile the overlay would reject.
 
 ---
@@ -176,12 +177,12 @@ src/
   dialog.rs          native dialogs
   logfile.rs         daily log files, local time + UTC offset
   input/             InputEvent, raw input mapping, gamepad readers
-  overlay/           layered window, presenting, color window for OBS, topmost + tray menu fixes
+  overlay/           layered window, presenting, OBS Browser Source, topmost + tray menu fixes
   profile/           TOML structs, validation, anchors, layout, seeding, watcher
   render/            text, glow sprites, easing, gradients, SVG, layer blending
   widgets/           keyboard, mouse, mouse-movement, mouse-speed, mouse-flick, gamepad
   ui/                window process, pipe messages, schema → forms, layout tree, offscreen render
-  ui/pages/          AppUi and sidebar (mod), theme, home, profiles + its parts (arrange: canvas editor), styles, settings, about, tests, shots
+  ui/pages/          AppUi and top bar (mod), theme, library (start screen), profiles + its parts (arrange: canvas editor), styles, settings, about, tests, shots
 assets/windows/      icon, manifest, resource script
 assets/widgets/      SVGs
 docs/images/         screenshots used by the README and the usage guide
@@ -200,7 +201,7 @@ scripts/             build-release.ps1; licenses/ (third-party license file for 
 - **egui widgets in `dnd_drag_source` scopes don't wrap:** use `Response::dnd_set_drag_payload`.
 - **`ui.columns` is justified:** wrapped text in it gets stretched letter spacing; set a plain top-down layout inside.
 - **egui `Grid` cells don't limit width:** wide controls (key picker, gradient bar) get full-width rows.
-- **Page width:** the Profiles page has three columns. The screen preview hides when the form would get under `FORM_MIN_WIDTH`; check a narrow window after changing a page.
+- **Page width:** the profile editor has two columns plus the save bar. The screen preview hides when the form would get under `FORM_MIN_WIDTH`; check a narrow window after changing a page.
 - **Sliders snap f32 noise:** tidy values before showing them, or opening a profile marks it as changed. A headless egui test covers this.
 - **The OpenGL driver stays loaded after its window closes,** until the process exits. That's why the app window is a separate process. `OPENGL32.dll` itself shows in the overlay's modules because the exe links it; the costly vendor driver doesn't load until a context is created.
 - **Tray menu:** Windows can open it under the taskbar when focus isn't granted. `foreground.rs` lifts our popup menus to topmost as they appear.

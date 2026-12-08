@@ -49,7 +49,7 @@ pub fn run(profiles_dir: PathBuf) -> Result<()> {
         default_hotkey: settings::DEFAULT_HOTKEY,
         display: status.display,
         hide_from_capture: status.hide_from_capture,
-        window_background: status.window_background,
+        obs_url: status.obs_url,
         show_window_at_start: status.show_window_at_start,
         start_with_windows: autostart::is_enabled(),
     };
@@ -174,7 +174,7 @@ impl WindowApp {
                 self.host.hotkey_registered = status.hotkey_registered;
                 self.host.display = status.display;
                 self.host.hide_from_capture = status.hide_from_capture;
-                self.host.window_background = status.window_background;
+                self.host.obs_url = status.obs_url;
                 self.host.show_window_at_start = status.show_window_at_start;
                 self.refresh_profiles();
             }
@@ -202,7 +202,6 @@ impl WindowApp {
             Command::EndPreview => ToOverlay::EndPreview,
             Command::SetHotkey(spec) => ToOverlay::SetHotkey(spec.clone()),
             Command::SetDisplay(display) => ToOverlay::SetDisplay(*display),
-            Command::SetWindowBackground(color) => ToOverlay::SetWindowBackground(*color),
             Command::SetHideFromCapture(on) => ToOverlay::SetHideFromCapture(*on),
             Command::SetShowWindowAtStart(on) => ToOverlay::SetShowWindowAtStart(*on),
             Command::Preview(profile) => match json_to_toml("preview", profile) {
@@ -253,6 +252,12 @@ impl WindowApp {
             Command::Render { profile, sample } => {
                 let (parsed, mut scene) = self.build(&json_to_toml("preview", profile)?)?;
                 render_pixmap(&mut scene, self.dpi(parsed.monitor), *sample)
+                    .map(Reply::Image)
+                    .map_err(|e| format!("{e:#}"))
+            }
+            Command::Thumbnail(name) => {
+                let (parsed, mut scene) = self.build(&self.read_profile(name)?)?;
+                render_pixmap(&mut scene, self.dpi(parsed.monitor), true)
                     .map(Reply::Image)
                     .map_err(|e| format!("{e:#}"))
             }

@@ -179,13 +179,18 @@ fn shots() {
         }
     }
     // Whole pages, for what sits below the fold.
-    shoot(Page::Profiles, (1280.0, 2600.0), "profiles-full");
+    shoot_with(
+        Page::Profiles,
+        (1280.0, 1100.0),
+        "profiles-placement",
+        |s| s.tab = 2,
+    );
     shoot(Page::Styles, (1280.0, 1500.0), "styles-full");
     // The default profile's keyboard, opened in the layout editor.
     shoot_with(Page::Profiles, (1280.0, 2600.0), "profiles-keyboard", |s| {
         s.layout.selected = Some(vec![1, 0]);
     });
     shoot_with(Page::Profiles, (1280.0, 1100.0), "profiles-arrange", |s| {
-        s.arrange.open = true;
+        s.tab = 1;
     });
 }

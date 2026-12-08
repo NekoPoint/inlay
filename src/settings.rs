@@ -69,7 +69,7 @@ impl Settings {
 }
 
 /// Remembered between runs; rewritten by the app.
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Default, Clone, Deserialize, Serialize)]
 #[serde(default)]
 pub struct State {
     /// Profile file name in `profiles/`.
@@ -78,23 +78,6 @@ pub struct State {
     pub output: Output,
     /// Keep the on-screen overlay out of screenshots and recordings.
     pub hide_from_capture: bool,
-    /// Overlay window client size, physical px.
-    pub window_size: Option<[u32; 2]>,
-    /// Color behind the overlay in its window. Magenta by default: pressed keys and the movement
-    /// ring are green, so a green key would remove them.
-    pub window_background: [u8; 3],
-}
-
-impl Default for State {
-    fn default() -> Self {
-        Self {
-            last_profile: None,
-            output: Output::default(),
-            hide_from_capture: false,
-            window_size: None,
-            window_background: [255, 0, 255],
-        }
-    }
 }
 
 /// Where the overlay shows while it isn't hidden.
@@ -103,14 +86,16 @@ impl Default for State {
 pub enum Output {
     #[default]
     Screen,
-    Window,
+    /// Only in the OBS Browser Source.
+    #[serde(alias = "window")]
+    Obs,
 }
 
 /// Where the overlay shows right now; only `Hidden` stops reading input.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 pub enum Display {
     Screen,
-    Window,
+    Obs,
     Hidden,
 }
 
@@ -118,7 +103,7 @@ impl From<Output> for Display {
     fn from(output: Output) -> Self {
         match output {
             Output::Screen => Display::Screen,
-            Output::Window => Display::Window,
+            Output::Obs => Display::Obs,
         }
     }
 }
@@ -214,18 +199,25 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         State {
             last_profile: Some("fps.toml".into()),
-            output: Output::Window,
-            window_size: Some([640, 360]),
-            window_background: [1, 2, 3],
+            output: Output::Obs,
             ..State::default()
         }
         .save(&dir)
         .unwrap();
         let state = State::load(&dir);
         assert_eq!(state.last_profile.as_deref(), Some("fps.toml"));
-        assert_eq!(state.output, Output::Window);
-        assert_eq!(state.window_size, Some([640, 360]));
-        assert_eq!(state.window_background, [1, 2, 3]);
+        assert_eq!(state.output, Output::Obs);
+        let old: State = toml::from_str(
+            "output = \"window\"
+window_size = [640, 360]
+",
+        )
+        .unwrap();
+        assert_eq!(
+            old.output,
+            Output::Obs,
+            "the old capture window maps to OBS"
+        );
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -245,6 +237,5 @@ mod tests {
         let state: State = toml::from_str(old).unwrap();
         assert_eq!(state.last_profile.as_deref(), Some("a.toml"));
         assert_eq!(state.output, Output::Screen);
-        assert_eq!(state.window_background, [255, 0, 255]);
     }
 }

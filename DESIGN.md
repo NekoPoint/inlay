@@ -1,7 +1,7 @@
 # Inlay — app window design
 
-The window is a control desk for the overlay: Linear-style structure (sidebar, page title, grouped
-rows), Windows 11 details (Segoe UI, Segoe Fluent Icons, switches). Dark only. No decoration:
+The window is a control desk for the overlay: Linear-style structure (top bar, profile cards, page title,
+grouped rows), Windows 11 details (Segoe UI, Segoe Fluent Icons, switches). Dark only. No decoration:
 color marks state, never ornament. Code tokens live in `src/ui/pages/theme.rs`; change both together.
 
 ## Color roles
@@ -50,7 +50,7 @@ link row 44. Sidebar 216 wide; pages max 860 wide, Styles 1280; content margin 3
 - Forms (`fields::form`, `fields::row`): fixed label column (168 px, at most 32% of the width), label centered on the control's first line, reset icon at the column's right edge, help text under the control at most 440 px wide. Sliders shrink so a row never runs past the edge.
 - Color fields: RGB swatch plus a separate 0–100% opacity slider; never egui's RGBA picker (it mixes alpha into RGB).
 - `primary` — the one main action of a region (Save, dialog confirm).
-- `icon_button`, `live_badge`, `kbd` (control-height slot, so it lines up with buttons), `nav_item` (sidebar and profile list rows, with a state dot).
+- `icon_button`, `live_badge`, `kbd` (control-height slot, so it lines up with buttons), `nav_item` (top bar tabs, with a state dot).
 
 ## Icons
 

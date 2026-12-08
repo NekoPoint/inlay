@@ -55,7 +55,7 @@ pub const ROW_HEIGHT: f32 = 52.0;
 
 /// Segoe Fluent Icons code points.
 pub mod icon {
-    pub const HOME: &str = "\u{E80F}";
+    pub const BACK: &str = "\u{E72B}";
     pub const PROFILES: &str = "\u{E8F1}";
     pub const STYLES: &str = "\u{E790}";
     pub const SETTINGS: &str = "\u{E713}";
@@ -75,8 +75,6 @@ pub mod icon {
     pub const CHEVRON: &str = "\u{E76C}";
     pub const POWER: &str = "\u{E7E8}";
     pub const CAMERA: &str = "\u{E722}";
-    pub const DOCUMENT: &str = "\u{E8A5}";
-    pub const COLOR: &str = "\u{E790}";
     pub const OPEN: &str = "\u{E8A7}";
     pub const NEWS: &str = "\u{E789}";
     pub const START: &str = "\u{E768}";

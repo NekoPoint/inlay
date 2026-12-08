@@ -21,7 +21,8 @@ pub struct HostView {
     pub default_hotkey: &'static str,
     pub display: Display,
     pub hide_from_capture: bool,
-    pub window_background: [u8; 3],
+    /// OBS Browser Source address; `None` if its port was taken.
+    pub obs_url: Option<String>,
     pub show_window_at_start: bool,
     /// A Windows startup entry runs this exe.
     pub start_with_windows: bool,
@@ -47,6 +48,8 @@ pub enum Command {
         profile: Value,
         sample: bool,
     },
+    /// Draw a saved profile with sample input, for its card.
+    Thumbnail(String),
     /// Draw an unsaved profile for the layout editor, with where every widget and key sits.
     Arrange(Value),
     /// New profile from the starter layout.
@@ -63,7 +66,6 @@ pub enum Command {
     /// Register and save the show/hide hotkey; empty = none.
     SetHotkey(String),
     SetDisplay(Display),
-    SetWindowBackground([u8; 3]),
     SetHideFromCapture(bool),
     SetShowWindowAtStart(bool),
     SetStartWithWindows(bool),

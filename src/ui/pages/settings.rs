@@ -1,7 +1,6 @@
 //! Settings page: hotkey (record new keys, remove, or reset), overlay window, start options.
 
 use std::str::FromStr;
-use std::time::{Duration, Instant};
 
 use egui::{Event, Frame, Key, Margin, RichText, Stroke, Ui};
 use global_hotkey::hotkey::HotKey;
@@ -10,11 +9,8 @@ use super::{
     ACCENT, AppUi, DANGER, GREEN_LIGHT, ICON, PANEL_2, R_CONTROL, S3, S5, SMALL, TEXT, glyph,
     group, icon, kbd, muted, page_header, primary, setting_row, toggle,
 };
-use crate::settings::{Display, State};
+use crate::settings::Display;
 use crate::ui::host::{Command, HostView, Outcome};
-
-/// While dragging in the color picker, the overlay hears about it this often.
-const BACKGROUND_INTERVAL: Duration = Duration::from_millis(50);
 
 impl AppUi {
     pub(super) fn settings(&mut self, ui: &mut Ui, host: &HostView) {
@@ -51,11 +47,6 @@ impl AppUi {
             if toggled {
                 self.commands.push(Command::SetHideFromCapture(hide));
             }
-            self.background_row(
-                ui,
-                host,
-                "Magenta suits a Color Key in OBS. Black needs none: use Screen blending.",
-            );
         });
         ui.add_space(S5);
         group(ui, "Start", |ui| {
@@ -73,47 +64,6 @@ impl AppUi {
                     .push(Command::SetStartWithWindows(with_windows));
             }
         });
-    }
-
-    /// Color of the overlay's window; applies while the picker is open.
-    pub(super) fn background_row(&mut self, ui: &mut Ui, host: &HostView, hint: &str) {
-        let mut color = self.background.editing.unwrap_or(host.window_background);
-        let default = State::default().window_background;
-        setting_row(ui, icon::COLOR, "Window background", Some(hint), |ui| {
-            if egui::color_picker::color_edit_button_srgb(ui, &mut color).changed() {
-                self.background.editing = Some(color);
-            }
-            if color != default && ui.button("Reset to magenta").clicked() {
-                self.background.editing = Some(default);
-            }
-        });
-        let Some(color) = self.background.editing else {
-            return;
-        };
-        if color == host.window_background {
-            self.background.editing = None;
-            return;
-        }
-        if self.background.sent_at.elapsed() >= BACKGROUND_INTERVAL {
-            self.background.sent_at = Instant::now();
-            self.commands.push(Command::SetWindowBackground(color));
-        }
-        ui.ctx().request_repaint_after(BACKGROUND_INTERVAL);
-    }
-}
-
-/// The color being picked, until the overlay has it.
-pub struct BackgroundState {
-    editing: Option<[u8; 3]>,
-    sent_at: Instant,
-}
-
-impl Default for BackgroundState {
-    fn default() -> Self {
-        Self {
-            editing: None,
-            sent_at: Instant::now(),
-        }
     }
 }
 

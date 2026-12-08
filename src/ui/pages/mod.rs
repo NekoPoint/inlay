@@ -1,12 +1,12 @@
-//! App window contents: `AppUi`, the sidebar and what ties the pages together.
+//! App window contents: `AppUi`, the top bar and what ties the pages together.
 
 mod about;
 mod arrange;
 mod fields;
 mod gradient;
-mod home;
 mod keys;
 mod layout;
+mod library;
 mod placement;
 mod preview;
 mod profiles;
@@ -29,7 +29,6 @@ use crate::settings::Display;
 use profiles::{Naming, NamingMode};
 pub use theme::*;
 
-const SIDEBAR_WIDTH: f32 = 216.0;
 const PAGE_WIDTH: f32 = 860.0;
 const STYLES_WIDTH: f32 = 1280.0;
 
@@ -82,9 +81,11 @@ pub struct AppUi {
     edited_at: Instant,
     layout: layout::LayoutState,
     arrange: arrange::ArrangeState,
+    /// Profile editor tab: Widgets, Arrange or Placement.
+    tab: usize,
     styles: styles::StylesState,
     hotkey: settings::HotkeyState,
-    background: settings::BackgroundState,
+    library: library::LibraryState,
     about: about::AboutState,
     screen: preview::PreviewState,
     commands: Vec<Command>,
@@ -117,9 +118,10 @@ impl AppUi {
             edited_at: Instant::now(),
             layout: layout::LayoutState::default(),
             arrange: arrange::ArrangeState::default(),
+            tab: 0,
             styles: styles::StylesState::default(),
             hotkey: settings::HotkeyState::default(),
-            background: settings::BackgroundState::default(),
+            library: library::LibraryState::default(),
             about: about::AboutState::default(),
             screen: preview::PreviewState::default(),
             commands: Vec::new(),
@@ -213,7 +215,7 @@ impl AppUi {
                                             ui.add_space(S2);
                                         }
                                         match page {
-                                            Page::Home => self.home(ui, host),
+                                            Page::Home => self.library(ui, host),
                                             Page::Styles => self.styles(ui),
                                             Page::Settings => self.settings(ui, host),
                                             _ => self.about(ui, host),
@@ -230,74 +232,80 @@ impl AppUi {
         self.sync_preview(ui.ctx());
     }
 
+    /// Profiles and Styles as tabs, the overlay's state, and the rest in a menu.
     fn nav(&mut self, ui: &mut Ui, host: &HostView) {
-        egui::Panel::left("nav")
+        egui::Panel::top("nav")
             .resizable(false)
-            .exact_size(SIDEBAR_WIDTH)
+            .exact_size(52.0)
             .frame(
                 Frame::new()
                     .fill(SIDEBAR)
                     .stroke(Stroke::new(1.0, BORDER))
-                    .inner_margin(Margin::symmetric(S2 as i8, S4 as i8)),
+                    .inner_margin(Margin::symmetric(S4 as i8, 0)),
             )
             .show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.add_space(S2);
+                ui.horizontal_centered(|ui| {
+                    ui.spacing_mut().item_spacing.x = S1;
                     ui.label(semibold("Inlay", HEADING));
-                });
-                ui.add_space(S4);
-                ui.spacing_mut().item_spacing.y = 2.0;
-                let dirty = self.dirty();
-                for (page, code, label) in [
-                    (Page::Home, icon::HOME, "Home"),
-                    (Page::Profiles, icon::PROFILES, "Profiles"),
-                    (Page::Styles, icon::STYLES, "Styles"),
-                    (Page::Settings, icon::SETTINGS, "Settings"),
-                    (Page::About, icon::ABOUT, "About"),
-                ] {
-                    let unsaved =
-                        (dirty && page == Page::Profiles).then_some((ACCENT, "unsaved changes"));
-                    if nav_item(ui, self.page == page, code, label, unsaved).clicked() {
-                        self.page = page;
-                        self.page_error = None;
+                    ui.add_space(S4);
+                    let in_editor = self.page == Page::Profiles;
+                    let dirty = self.dirty();
+                    for (page, code, label) in [
+                        (Page::Home, icon::PROFILES, "Profiles"),
+                        (Page::Styles, icon::STYLES, "Styles"),
+                    ] {
+                        let selected = self.page == page || (page == Page::Home && in_editor);
+                        let unsaved =
+                            (dirty && page == Page::Home).then_some((ACCENT, "unsaved changes"));
+                        ui.allocate_ui(vec2(132.0, 32.0), |ui| {
+                            if nav_item(ui, selected, code, label, unsaved).clicked() {
+                                self.page = page;
+                                self.page_error = None;
+                            }
+                        });
                     }
-                }
-                ui.with_layout(Layout::bottom_up(Align::LEFT), |ui| {
-                    ui.spacing_mut().item_spacing.y = S1;
-                    let (code, mode) = match host.display {
-                        Display::Screen => (icon::SCREEN, "On screen"),
-                        Display::Window => (icon::WINDOW, "In a window"),
-                        Display::Hidden => (icon::HIDDEN, "Hidden"),
-                    };
-                    let profile = host.active.as_deref().unwrap_or("No profile");
-                    let status = Frame::new()
-                        .inner_margin(Margin::symmetric(S2 as i8, S2 as i8))
-                        .show(ui, |ui| {
-                            ui.set_width(ui.available_width());
-                            ui.spacing_mut().item_spacing = vec2(S2, S1);
-                            ui.horizontal(|ui| {
-                                let color = if host.display == Display::Hidden {
-                                    FAINT
-                                } else {
-                                    GREEN_LIGHT
-                                };
-                                ui.label(RichText::new("●").size(9.0).color(color));
-                                ui.label(RichText::new(mode).size(SMALL).color(MUTED));
-                                ui.label(glyph(code, SMALL, FAINT));
-                            });
-                            ui.add(
-                                egui::Label::new(RichText::new(profile).size(SMALL).color(TEXT))
-                                    .truncate(),
-                            );
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        ui.spacing_mut().item_spacing.x = S2;
+                        ui.menu_button(glyph(icon::SETTINGS, ICON, MUTED), |ui| {
+                            for (page, code, label) in [
+                                (Page::Settings, icon::SETTINGS, "Settings"),
+                                (Page::About, icon::ABOUT, "About Inlay"),
+                            ] {
+                                if ui.button(format!("{code}  {label}")).clicked() {
+                                    self.page = page;
+                                    self.page_error = None;
+                                }
+                            }
+                            ui.separator();
+                            if ui.button(format!("{}  Quit Inlay", icon::POWER)).clicked() {
+                                self.request_quit();
+                            }
                         })
                         .response
-                        .interact(Sense::click())
-                        .on_hover_text("Overlay status · open Home")
-                        .on_hover_cursor(egui::CursorIcon::PointingHand);
-                    if status.clicked() {
-                        self.page = Page::Home;
-                    }
-                    hairline(ui);
+                        .on_hover_text("Settings, About, Quit");
+                        let (color, mode) = match host.display {
+                            Display::Screen => (GREEN_LIGHT, "On screen"),
+                            Display::Obs => (GREEN_LIGHT, "Only in OBS"),
+                            Display::Hidden => (FAINT, "Hidden"),
+                        };
+                        let profile = host.active.as_deref().unwrap_or("No profile");
+                        let status = ui
+                            .add(
+                                egui::Label::new(
+                                    RichText::new(format!("{mode} · {profile}"))
+                                        .size(SMALL)
+                                        .color(MUTED),
+                                )
+                                .truncate()
+                                .sense(Sense::click()),
+                            )
+                            .on_hover_text("Where the overlay shows · change on Profiles")
+                            .on_hover_cursor(egui::CursorIcon::PointingHand);
+                        ui.label(RichText::new("●").size(9.0).color(color));
+                        if status.clicked() {
+                            self.page = Page::Home;
+                        }
+                    });
                 });
             });
     }
@@ -399,7 +407,9 @@ impl AppUi {
                     self.error = Some(e);
                 }
             }
+            (Command::Thumbnail(name), result) => self.library.on_result(name, result),
             (Command::Save { name, profile }, Ok(_)) => {
+                self.library.forget(&name);
                 self.saved = profile;
                 self.previewed = None;
                 self.notice = Some(if host_active == Some(name.as_str()) {
@@ -436,8 +446,12 @@ impl AppUi {
             }
             (Command::Create(to), result) => self.named(to, result, "Created"),
             (Command::Duplicate { to, .. }, result) => self.named(to, result, "Copied to"),
-            (Command::Rename { to, .. }, result) => self.named(to, result, "Renamed to"),
+            (Command::Rename { from, to }, result) => {
+                self.library.forget(&from);
+                self.named(to, result, "Renamed to")
+            }
             (Command::Delete(name), Ok(_)) => {
+                self.library.forget(&name);
                 self.profile = None;
                 self.selected = None;
                 self.reopen = true;
@@ -446,7 +460,6 @@ impl AppUi {
             (Command::SetHotkey(spec), result) => self.hotkey.on_result(&spec, result),
             (
                 Command::SetDisplay(_)
-                | Command::SetWindowBackground(_)
                 | Command::SetHideFromCapture(_)
                 | Command::SetShowWindowAtStart(_)
                 | Command::SetStartWithWindows(_)
