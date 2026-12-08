@@ -116,7 +116,7 @@ covered by different licenses:
   applicable MIT copyright and permission notices are provided in
   [`LICENSE`](LICENSE).
 - **Other third-party materials** remain under their respective licenses.
-  See [`THIRD_PARTY_LICENSES.txt`](THIRD_PARTY_LICENSES.txt) for the notices
+  See [`THIRD_PARTY_LICENSES.txt`](THIRD_PARTY_LICENSES.html) for the notices
   included with the release.
 
 ### Modifying Inlay
