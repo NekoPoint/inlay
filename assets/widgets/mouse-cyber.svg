@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 290">
+<path id="Mouse1" fill="#808080" stroke="#fff" stroke-width="2" stroke-linejoin="miter" d="M 96 14 L 52 14 L 30 40 L 26 120 L 96 120 L 96 88 L 88 88 L 88 32 L 96 32 Z"/>
+<path id="Mouse2" fill="#808080" stroke="#fff" stroke-width="2" stroke-linejoin="miter" d="M 104 14 L 148 14 L 170 40 L 174 120 L 104 120 L 104 88 L 112 88 L 112 32 L 104 32 Z"/>
+<path fill="#808080" stroke="#fff" stroke-width="2" stroke-linejoin="miter" d="M 26 126 L 174 126 L 178 210 L 150 278 L 50 278 L 22 210 Z"/>
+<path id="Mouse3" fill="#808080" stroke="#fff" stroke-width="2" stroke-linejoin="miter" d="M 92 44 L 100 36 L 108 44 L 108 76 L 100 84 L 92 76 Z"/>
+<g id="Accent"><path fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="miter" d="M 40 140 L 40 200 L 62 236"/><path fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="miter" d="M 160 140 L 160 200 L 138 236"/><path fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="miter" d="M 80 262 L 120 262"/><path fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="miter" d="M 44 26 L 34 40 L 32 70"/><path fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="miter" d="M 156 26 L 166 40 L 168 70"/></g>
+<path id="Mouse5" fill="#808080" stroke="#fff" stroke-width="2" stroke-linejoin="miter" d="M 12 142 L 20 136 L 20 168 L 12 168 Z"/>
+<path id="Mouse4" fill="#808080" stroke="#fff" stroke-width="2" stroke-linejoin="miter" d="M 12 174 L 20 174 L 20 206 L 12 200 Z"/>
+<g id="MouseScrollUp"><path fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M 95 55 L 100 50 L 105 55"/></g>
+<g id="MouseScrollDown"><path fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M 95 63 L 100 68 L 105 63"/></g>
+</svg>

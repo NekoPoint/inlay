@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300">
+<path id="Mouse1" fill="none" stroke="#fff" stroke-width="2" d="M 97 10.1 A 75 75 0 0 0 25 85 L 25 125 L 97 125 L 97 82 L 89 82 L 89 34 L 97 34 Z"/>
+<path id="Mouse2" fill="none" stroke="#fff" stroke-width="2" d="M 103 10.1 A 75 75 0 0 1 175 85 L 175 125 L 103 125 L 103 82 L 111 82 L 111 34 L 103 34 Z"/>
+<path fill="none" stroke="#fff" stroke-width="2" d="M 25 129 L 25 215 A 75 75 0 0 0 175 215 L 175 129 Z"/>
+<rect id="Mouse3" fill="none" stroke="#fff" stroke-width="2" x="92" y="38" width="16" height="40" rx="8"/>
+<rect id="Mouse5" fill="none" stroke="#fff" stroke-width="2" x="11" y="140" width="10" height="26" rx="4"/>
+<rect id="Mouse4" fill="none" stroke="#fff" stroke-width="2" x="11" y="170" width="10" height="26" rx="4"/>
+<g id="MouseScrollUp"><path fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M 95 55 L 100 50 L 105 55"/></g>
+<g id="MouseScrollDown"><path fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M 95 61 L 100 66 L 105 61"/></g>
+</svg>

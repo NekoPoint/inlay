@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 290">
+<path id="Mouse1" fill="#808080" stroke="#000" stroke-width="2.5" stroke-linejoin="round" d="M 96 12 C 60 12 30 36 28 80 L 27 118 L 96 118 L 96 86 L 88 86 L 88 32 L 96 32 Z"/>
+<path id="Mouse2" fill="#808080" stroke="#000" stroke-width="2.5" stroke-linejoin="round" d="M 104 12 C 140 12 170 36 172 80 L 173 118 L 104 118 L 104 86 L 112 86 L 112 32 L 104 32 Z"/>
+<path fill="#808080" stroke="#000" stroke-width="2.5" stroke-linejoin="round" d="M 27 124 L 173 124 L 174 190 C 176 250 140 280 100 280 C 60 280 24 250 26 190 Z"/>
+<rect id="Mouse3" fill="#808080" stroke="#000" stroke-width="2.5" stroke-linejoin="round" x="92" y="36" width="16" height="46" rx="8"/>
+<g id="Accent"><circle fill="#fff" cx="100" cy="236" r="6"/><path fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" d="M 70 150 L 130 150"/></g>
+<rect id="Mouse5" fill="#808080" stroke="#000" stroke-width="2.5" stroke-linejoin="round" x="18" y="136" width="12" height="32" rx="5"/>
+<rect id="Mouse4" fill="#808080" stroke="#000" stroke-width="2.5" stroke-linejoin="round" x="18" y="172" width="12" height="32" rx="5"/>
+<g id="MouseScrollUp"><path fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M 95 55 L 100 50 L 105 55"/></g>
+<g id="MouseScrollDown"><path fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M 95 63 L 100 68 L 105 63"/></g>
+</svg>

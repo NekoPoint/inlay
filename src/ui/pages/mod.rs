@@ -1,0 +1,520 @@
+//! App window contents: `AppUi`, the sidebar and what ties the pages together.
+
+mod about;
+mod arrange;
+mod fields;
+mod gradient;
+mod home;
+mod keys;
+mod layout;
+mod placement;
+mod preview;
+mod profiles;
+mod settings;
+#[cfg(test)]
+mod shots;
+mod styles;
+#[cfg(test)]
+mod tests;
+mod theme;
+
+use std::time::Instant;
+
+use egui::{Align, Frame, Id, Layout, Margin, Response, RichText, Sense, Stroke, Ui, vec2};
+use serde_json::Value;
+
+use super::host::{Command, HostView, Outcome, Reply};
+use super::schema::Forms;
+use crate::settings::Display;
+use profiles::{Naming, NamingMode};
+pub use theme::*;
+
+const SIDEBAR_WIDTH: f32 = 216.0;
+const PAGE_WIDTH: f32 = 860.0;
+const STYLES_WIDTH: f32 = 1280.0;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Page {
+    Home,
+    Profiles,
+    Styles,
+    Settings,
+    About,
+}
+
+enum Confirm {
+    /// Unsaved changes; then open this profile (or start a name prompt).
+    Discard(Then),
+    Delete(String),
+    /// The window's close button with unsaved changes.
+    Close,
+}
+
+enum Then {
+    Open(String),
+    Name(NamingMode),
+}
+
+pub struct AppUi {
+    page: Page,
+    /// A setting the overlay or Windows refused; shown on Home and Settings.
+    page_error: Option<String>,
+    forms: Forms,
+    started: bool,
+    selected: Option<String>,
+    /// Working copy being edited.
+    profile: Option<Value>,
+    /// Last saved (or opened) version, to tell unsaved changes.
+    saved: Value,
+    error: Option<String>,
+    notice: Option<String>,
+    naming: Option<Naming>,
+    confirm: Option<Confirm>,
+    /// Pick the active (or first) profile on the next frame.
+    reopen: bool,
+    /// Show unsaved changes on the real overlay.
+    on_screen: bool,
+    /// Last sent on-screen preview (`None` = the saved profile is shown).
+    previewed: Option<Value>,
+    preview_error: Option<String>,
+    /// Profile as of the last frame, and when it last changed.
+    last_seen: Option<Value>,
+    edited_at: Instant,
+    layout: layout::LayoutState,
+    arrange: arrange::ArrangeState,
+    styles: styles::StylesState,
+    hotkey: settings::HotkeyState,
+    background: settings::BackgroundState,
+    about: about::AboutState,
+    screen: preview::PreviewState,
+    commands: Vec<Command>,
+    /// Close after the pending save succeeds.
+    close_after_save: bool,
+    close: bool,
+    /// Closing quits the whole app, not just this window.
+    quit: bool,
+}
+
+impl AppUi {
+    pub fn new() -> Self {
+        Self {
+            page: Page::Home,
+            page_error: None,
+            forms: Forms::build(),
+            started: false,
+            selected: None,
+            profile: None,
+            saved: Value::Null,
+            error: None,
+            notice: None,
+            naming: None,
+            confirm: None,
+            reopen: false,
+            on_screen: true,
+            previewed: None,
+            preview_error: None,
+            last_seen: None,
+            edited_at: Instant::now(),
+            layout: layout::LayoutState::default(),
+            arrange: arrange::ArrangeState::default(),
+            styles: styles::StylesState::default(),
+            hotkey: settings::HotkeyState::default(),
+            background: settings::BackgroundState::default(),
+            about: about::AboutState::default(),
+            screen: preview::PreviewState::default(),
+            commands: Vec::new(),
+            close_after_save: false,
+            close: false,
+            quit: false,
+        }
+    }
+
+    fn dirty(&self) -> bool {
+        self.profile.as_ref().is_some_and(|p| *p != self.saved)
+    }
+
+    /// The window's close button: true to close now; with unsaved changes, asks first.
+    pub fn request_close(&mut self) -> bool {
+        if self.dirty() {
+            self.confirm = Some(Confirm::Close);
+            false
+        } else {
+            true
+        }
+    }
+
+    /// Quit Inlay; with unsaved changes, asks first.
+    pub fn request_quit(&mut self) {
+        self.quit = true;
+        if self.request_close() {
+            self.close = true;
+        }
+    }
+
+    pub fn quitting(&self) -> bool {
+        self.quit
+    }
+
+    /// True once the user chose to close (after a save or discard).
+    pub fn take_close(&mut self) -> bool {
+        std::mem::take(&mut self.close)
+    }
+
+    pub fn take_commands(&mut self) -> Vec<Command> {
+        std::mem::take(&mut self.commands)
+    }
+
+    pub fn show(&mut self, ui: &mut Ui, host: &HostView) {
+        if !self.started || self.reopen {
+            self.started = true;
+            self.reopen = false;
+            // Keeps e.g. "Deleted ..." visible over the profile that opens instead.
+            let notice = self.notice.take();
+            let first = host
+                .active
+                .clone()
+                .or_else(|| host.profiles.first().cloned());
+            match first {
+                Some(name) => self.load(name),
+                None => self.selected = None,
+            }
+            self.notice = notice;
+        }
+        self.track_edits();
+
+        self.nav(ui, host);
+        match self.page {
+            Page::Profiles => self.profiles_page(ui, host),
+            page => {
+                egui::CentralPanel::default()
+                    .frame(Frame::new().fill(BG))
+                    .show(ui, |ui| {
+                        egui::ScrollArea::vertical()
+                            .auto_shrink([false, false])
+                            .show(ui, |ui| {
+                                Frame::new()
+                                    .inner_margin(Margin {
+                                        left: S6 as i8,
+                                        right: S6 as i8,
+                                        top: S5 as i8,
+                                        bottom: S6 as i8,
+                                    })
+                                    .show(ui, |ui| {
+                                        let max = if page == Page::Styles {
+                                            STYLES_WIDTH
+                                        } else {
+                                            PAGE_WIDTH
+                                        };
+                                        ui.set_max_width(ui.available_width().min(max));
+                                        if let Some(error) = &self.page_error {
+                                            ui.label(
+                                                RichText::new(format!("● {error}")).color(DANGER),
+                                            );
+                                            ui.add_space(S2);
+                                        }
+                                        match page {
+                                            Page::Home => self.home(ui, host),
+                                            Page::Styles => self.styles(ui),
+                                            Page::Settings => self.settings(ui, host),
+                                            _ => self.about(ui, host),
+                                        }
+                                    });
+                            });
+                    });
+            }
+        }
+
+        self.name_dialog(ui.ctx(), host);
+        self.dialogs(ui.ctx());
+        self.shortcuts(ui.ctx());
+        self.sync_preview(ui.ctx());
+    }
+
+    fn nav(&mut self, ui: &mut Ui, host: &HostView) {
+        egui::Panel::left("nav")
+            .resizable(false)
+            .exact_size(SIDEBAR_WIDTH)
+            .frame(
+                Frame::new()
+                    .fill(SIDEBAR)
+                    .stroke(Stroke::new(1.0, BORDER))
+                    .inner_margin(Margin::symmetric(S2 as i8, S4 as i8)),
+            )
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.add_space(S2);
+                    ui.label(semibold("Inlay", HEADING));
+                });
+                ui.add_space(S4);
+                ui.spacing_mut().item_spacing.y = 2.0;
+                let dirty = self.dirty();
+                for (page, code, label) in [
+                    (Page::Home, icon::HOME, "Home"),
+                    (Page::Profiles, icon::PROFILES, "Profiles"),
+                    (Page::Styles, icon::STYLES, "Styles"),
+                    (Page::Settings, icon::SETTINGS, "Settings"),
+                    (Page::About, icon::ABOUT, "About"),
+                ] {
+                    let unsaved =
+                        (dirty && page == Page::Profiles).then_some((ACCENT, "unsaved changes"));
+                    if nav_item(ui, self.page == page, code, label, unsaved).clicked() {
+                        self.page = page;
+                        self.page_error = None;
+                    }
+                }
+                ui.with_layout(Layout::bottom_up(Align::LEFT), |ui| {
+                    ui.spacing_mut().item_spacing.y = S1;
+                    let (code, mode) = match host.display {
+                        Display::Screen => (icon::SCREEN, "On screen"),
+                        Display::Window => (icon::WINDOW, "In a window"),
+                        Display::Hidden => (icon::HIDDEN, "Hidden"),
+                    };
+                    let profile = host.active.as_deref().unwrap_or("No profile");
+                    let status = Frame::new()
+                        .inner_margin(Margin::symmetric(S2 as i8, S2 as i8))
+                        .show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            ui.spacing_mut().item_spacing = vec2(S2, S1);
+                            ui.horizontal(|ui| {
+                                let color = if host.display == Display::Hidden {
+                                    FAINT
+                                } else {
+                                    GREEN_LIGHT
+                                };
+                                ui.label(RichText::new("●").size(9.0).color(color));
+                                ui.label(RichText::new(mode).size(SMALL).color(MUTED));
+                                ui.label(glyph(code, SMALL, FAINT));
+                            });
+                            ui.add(
+                                egui::Label::new(RichText::new(profile).size(SMALL).color(TEXT))
+                                    .truncate(),
+                            );
+                        })
+                        .response
+                        .interact(Sense::click())
+                        .on_hover_text("Overlay status · open Home")
+                        .on_hover_cursor(egui::CursorIcon::PointingHand);
+                    if status.clicked() {
+                        self.page = Page::Home;
+                    }
+                    hairline(ui);
+                });
+            });
+    }
+
+    fn dialogs(&mut self, ctx: &egui::Context) {
+        let Some(confirm) = &self.confirm else {
+            return;
+        };
+        let (title, text, yes, alt) = match confirm {
+            Confirm::Discard(_) => (
+                "Unsaved changes",
+                format!(
+                    "Discard unsaved changes to \"{}\"?",
+                    self.selected.as_deref().unwrap_or_default()
+                ),
+                "Discard",
+                None,
+            ),
+            Confirm::Delete(name) => (
+                "Delete profile",
+                format!("Delete \"{name}\"? This removes {name}.toml from the profiles folder."),
+                "Delete",
+                None,
+            ),
+            Confirm::Close => (
+                "Unsaved changes",
+                format!(
+                    "\"{}\" has unsaved changes.",
+                    self.selected.as_deref().unwrap_or_default()
+                ),
+                "Discard and close",
+                Some("Save and close"),
+            ),
+        };
+        let mut choice = None;
+        let modal = egui::Modal::new(Id::unique("confirm")).show(ctx, |ui| {
+            ui.set_width(400.0);
+            ui.label(semibold(title, HEADING + 1.0));
+            ui.add_space(S2);
+            ui.label(text);
+            ui.add_space(S4);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let button =
+                    |text: RichText| egui::Button::new(text).min_size(vec2(0.0, CONTROL_HEIGHT));
+                if let Some(alt) = alt
+                    && ui.add(primary(alt)).clicked()
+                {
+                    choice = Some(2);
+                }
+                if ui.add(button(RichText::new(yes).color(DANGER))).clicked() {
+                    choice = Some(1);
+                }
+                if ui.add(button(RichText::new("Cancel"))).clicked() {
+                    choice = Some(0);
+                }
+            });
+        });
+        if modal.should_close() && choice.is_none() {
+            choice = Some(0);
+        }
+        let Some(choice) = choice else {
+            return;
+        };
+        let confirm = self.confirm.take().expect("checked above");
+        match (confirm, choice) {
+            (Confirm::Close, 0) => self.quit = false,
+            (_, 0) => {}
+            (Confirm::Discard(then), _) => {
+                self.discard();
+                match then {
+                    Then::Open(name) => self.load(name),
+                    Then::Name(mode) => self.start_naming(mode),
+                }
+            }
+            (Confirm::Delete(name), _) => self.commands.push(Command::Delete(name)),
+            (Confirm::Close, 1) => {
+                self.discard();
+                self.close = true;
+            }
+            (Confirm::Close, _) => {
+                self.close_after_save = true;
+                self.save();
+            }
+        }
+    }
+
+    /// Applies what the overlay answered to `command`.
+    pub fn on_result(&mut self, command: Command, outcome: Outcome, host_active: Option<&str>) {
+        match (command, outcome) {
+            (Command::Open(name), Ok(Reply::Profile(profile))) => {
+                if self.selected.as_deref() == Some(name.as_str()) {
+                    self.saved = profile.clone();
+                    self.profile = Some(profile);
+                    self.last_seen = self.profile.clone();
+                }
+            }
+            (Command::Open(name), Err(e)) => {
+                if self.selected.as_deref() == Some(name.as_str()) {
+                    self.error = Some(e);
+                }
+            }
+            (Command::Save { name, profile }, Ok(_)) => {
+                self.saved = profile;
+                self.previewed = None;
+                self.notice = Some(if host_active == Some(name.as_str()) {
+                    "Saved — the overlay updated.".into()
+                } else {
+                    "Saved.".into()
+                });
+                if std::mem::take(&mut self.close_after_save) {
+                    self.close = true;
+                }
+            }
+            (Command::Save { .. }, Err(e)) => {
+                self.error = Some(e);
+                if std::mem::take(&mut self.close_after_save) {
+                    self.quit = false;
+                }
+            }
+            (Command::Preview(_), result) => {
+                self.preview_error = result.err();
+            }
+            (Command::Render { profile, .. }, result) => {
+                if !self.styles.on_result(&profile, &result) {
+                    self.screen.on_result(result)
+                }
+            }
+            (Command::Arrange(_), result) => self.arrange.on_result(result),
+            (Command::Activate(name), Ok(_)) => {
+                self.page_error = None;
+                self.notice = Some(format!("\"{name}\" is now on the overlay."));
+            }
+            (Command::Activate(_), Err(e)) => {
+                self.page_error = Some(e.clone());
+                self.error = Some(e);
+            }
+            (Command::Create(to), result) => self.named(to, result, "Created"),
+            (Command::Duplicate { to, .. }, result) => self.named(to, result, "Copied to"),
+            (Command::Rename { to, .. }, result) => self.named(to, result, "Renamed to"),
+            (Command::Delete(name), Ok(_)) => {
+                self.profile = None;
+                self.selected = None;
+                self.reopen = true;
+                self.notice = Some(format!("Deleted \"{name}\"."));
+            }
+            (Command::SetHotkey(spec), result) => self.hotkey.on_result(&spec, result),
+            (
+                Command::SetDisplay(_)
+                | Command::SetWindowBackground(_)
+                | Command::SetHideFromCapture(_)
+                | Command::SetShowWindowAtStart(_)
+                | Command::SetStartWithWindows(_)
+                | Command::OpenProfilesFolder
+                | Command::OpenLogsFolder,
+                result,
+            ) => self.page_error = result.err(),
+            (_, Err(e)) => self.error = Some(e),
+            (_, Ok(_)) => {}
+        }
+    }
+}
+
+/// A sidebar-style row; `mark` is a dot on the right and what it means.
+pub(super) fn nav_item(
+    ui: &mut Ui,
+    selected: bool,
+    code: &str,
+    label: &str,
+    mark: Option<(egui::Color32, &str)>,
+) -> Response {
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::click());
+    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
+    if ui.is_rect_visible(rect) {
+        let painter = ui.painter();
+        let hovered = response.hovered();
+        if selected || hovered {
+            let fill = if selected { PANEL_2 } else { PANEL };
+            painter.rect_filled(rect, R_CONTROL, fill);
+        }
+        let color = if selected || hovered { TEXT } else { MUTED };
+        let left = rect.left() + S3;
+        painter.text(
+            egui::pos2(left, rect.center().y),
+            egui::Align2::LEFT_CENTER,
+            code,
+            egui::FontId::new(ICON, egui::FontFamily::Name(ICONS.into())),
+            if selected { ACCENT } else { color },
+        );
+        let family = if selected {
+            egui::FontFamily::Name(SEMIBOLD.into())
+        } else {
+            egui::FontFamily::Proportional
+        };
+        let text_clip = rect.with_max_x(rect.right() - if mark.is_some() { S5 } else { S2 });
+        painter.with_clip_rect(text_clip).text(
+            egui::pos2(left + ICON + S3, rect.center().y),
+            egui::Align2::LEFT_CENTER,
+            label,
+            egui::FontId::new(BODY, family),
+            color,
+        );
+        if let Some((color, _)) = mark {
+            painter.circle_filled(egui::pos2(rect.right() - S3, rect.center().y), 3.5, color);
+        }
+        if response.has_focus() {
+            painter.rect_stroke(
+                rect,
+                R_CONTROL,
+                Stroke::new(1.0, ACCENT),
+                egui::StrokeKind::Inside,
+            );
+        }
+    }
+    let label = match mark {
+        Some((_, meaning)) => format!("{label}, {meaning}"),
+        None => label.to_owned(),
+    };
+    response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, selected, &label));
+    response
+}

@@ -1,0 +1,13 @@
+/target
+# Created at runtime (shipped examples live in assets/profiles/)
+/profiles/
+/settings.toml
+/state.toml
+/logs/
+/dist/
+# Generated for release zips
+/THIRD_PARTY_LICENSES.txt
+# Folders starting with "." are local, except these
+/.*/
+!/.github/
+!/.cargo/
