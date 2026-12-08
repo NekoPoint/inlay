@@ -22,7 +22,7 @@ Inlay is a transparent, click-through input overlay for Windows. It's a single n
 - **Widgets:** keyboard, mouse, mouse movement ring, mouse speed, flick indicator, Xbox and DualSense gamepads.
 - **Works in games:** reads input through Raw Input while the game has focus. No input hooks, no injection.
 - **Stays out of the way:** always on top, with no background, and clicks go straight through it. Opacity is adjustable, separately for outlines and for what you press.
-- **Styles:** Classic Outline, Modern, Minimal, Neon, Flat, Glass and Gaming for the keyboard; Classic Outline, Minimal Outline, Solid, Cyber, Geometric and Modern Gaming for the mouse, picked separately. Every style can be fine-tuned: colors, shape, depth, glow, font and sizes.
+- **Styles:** Classic Outline, Modern, Minimal, Neon, Flat, Glass and Gaming for the keyboard; Base, Minimal Outline, Solid, Cyber and Modern Gaming for the mouse, picked separately. Every style can be fine-tuned: colors, shape, depth, glow, font and sizes.
 - **Profiles:** build layouts from widgets in rows and columns, or drag widgets and single keys on a canvas in Arrange mode, with undo, grid and snap. Hide single keys or whole key groups. Saved changes apply at once.
 - **Ready for OBS:** show it on screen, in a window for a color key, or on screen but left out of recordings.
 

@@ -13,7 +13,7 @@ First release of Inlay.
 
 ### Added
 
-- Keyboard styles: Classic Outline, Modern, Minimal, Neon, Flat, Glass and Gaming. Mouse styles: Classic Outline, Minimal Outline, Solid, Cyber, Geometric and Modern Gaming. Keyboard and mouse styles are picked separately on the new Styles page, and each can be fine-tuned.
+- Keyboard styles: Classic Outline, Modern, Minimal, Neon, Flat, Glass and Gaming. Mouse styles: Base, Minimal Outline, Solid, Cyber and Modern Gaming. Keyboard and mouse styles are picked separately on the new Styles page, and each can be fine-tuned.
 - Arrange mode on the Profiles page: drag widgets and single keyboard keys on a rendered canvas, with grid, snap, arrow-key nudging, undo, redo and reset.
 - Show or hide whole key groups in the key picker: letters, numbers, function keys, modifiers, navigation, numpad and symbols.
 

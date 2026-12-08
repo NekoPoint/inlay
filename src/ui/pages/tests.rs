@@ -248,7 +248,7 @@ fn a_style_card_restyles_the_working_copy() {
         .iter()
         .filter(|c| matches!(c, Command::Render { .. }))
         .count();
-    assert_eq!(renders, 13, "a card per style");
+    assert_eq!(renders, 12, "a card per style");
 
     let style = |state: &AppUi, i: usize| {
         let layout = &state.profile.as_ref().unwrap()["layout"]["column"][1]["row"][i];

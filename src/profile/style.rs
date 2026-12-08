@@ -233,7 +233,7 @@ pub struct MouseLook {
 
 impl Default for MouseLook {
     fn default() -> Self {
-        MouseStyle::Classic.look()
+        MouseStyle::Base.look()
     }
 }
 
@@ -248,13 +248,13 @@ pub trait Preset: Copy + Default + PartialEq + DeserializeOwned + Serialize + 's
 }
 
 macro_rules! presets {
-    ($name:ident, $look:ty, $check:path, $(#[$doc:meta])* { $($variant:ident = $label:literal: $about:literal,)* }) => {
+    ($name:ident, $look:ty, $check:path, $(#[$doc:meta])* { $($(#[$attr:meta])* $variant:ident = $label:literal: $about:literal,)* }) => {
         $(#[$doc])*
         #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
         #[serde(rename_all = "kebab-case")]
         pub enum $name {
             #[default]
-            $(#[doc = $about] $variant,)*
+            $(#[doc = $about] $(#[$attr])* $variant,)*
         }
 
         impl Preset for $name {
@@ -287,11 +287,11 @@ presets!(KeyboardStyle, KeyStyle, check_keys, {
 });
 
 presets!(MouseStyle, MouseLook, check_mouse, {
-    Classic = "Classic Outline": "The original outlined mouse with side buttons.",
+    #[serde(alias = "classic", alias = "geometric")]
+    Base = "Base": "Clean outline with brass presses.",
     Minimal = "Minimal Outline": "A thin capsule with a split and a small wheel.",
     Solid = "Solid": "Filled grey shell with clear gaps between buttons.",
     Cyber = "Cyber": "Angular shell with neon accent lines.",
-    Geometric = "Geometric": "Built from plain shapes: triangle buttons, round wheel.",
     Gaming = "Modern Gaming": "Ergonomic shell with RGB strips and big side buttons.",
 });
 
@@ -491,24 +491,24 @@ impl KeyboardStyle {
 
 impl MouseStyle {
     fn build(self) -> MouseLook {
-        let classic = MouseLook {
-            outline_color: Rgba::rgb(255, 255, 255),
-            body_color: Rgba::rgb(255, 255, 255),
-            accent_color: Rgba::rgb(255, 255, 255),
-            pressed_color: Rgba::rgb(0x2D, 0xA0, 0x26),
-            released_color: Rgba::rgb(0x96, 0xCF, 0x13),
-            scroll_color: Rgba::rgb(35, 173, 255),
-            glow: 1.0,
+        let base = MouseLook {
+            outline_color: Rgba::rgb(240, 240, 240),
+            body_color: Rgba::rgb(240, 240, 240),
+            accent_color: Rgba::rgb(240, 240, 240),
+            pressed_color: Rgba::rgb(0xE2, 0xB0, 0x4A),
+            released_color: Rgba([0xE2, 0xB0, 0x4A, 140]),
+            scroll_color: Rgba::rgb(255, 214, 140),
+            glow: 0.6,
         };
         match self {
-            Self::Classic => classic,
+            Self::Base => base,
             Self::Minimal => MouseLook {
                 outline_color: Rgba([255, 255, 255, 200]),
                 pressed_color: Rgba([255, 255, 255, 150]),
                 released_color: Rgba([255, 255, 255, 70]),
                 scroll_color: Rgba([255, 255, 255, 200]),
                 glow: 0.0,
-                ..classic
+                ..base
             },
             Self::Solid => MouseLook {
                 outline_color: Rgba::rgb(20, 21, 25),
@@ -528,15 +528,6 @@ impl MouseStyle {
                 scroll_color: Rgba::rgb(255, 0, 150),
                 glow: 0.8,
             },
-            Self::Geometric => MouseLook {
-                outline_color: Rgba::rgb(250, 250, 250),
-                body_color: Rgba([250, 250, 250, 40]),
-                accent_color: Rgba::rgb(255, 214, 0),
-                pressed_color: Rgba::rgb(255, 214, 0),
-                released_color: Rgba([255, 214, 0, 140]),
-                scroll_color: Rgba::rgb(255, 120, 60),
-                glow: 0.0,
-            },
             Self::Gaming => MouseLook {
                 outline_color: Rgba::rgb(60, 64, 72),
                 body_color: Rgba([22, 24, 28, 230]),
@@ -551,11 +542,10 @@ impl MouseStyle {
 
     pub fn svg(self) -> &'static str {
         match self {
-            Self::Classic => include_str!("../../assets/widgets/mouse.svg"),
+            Self::Base => include_str!("../../assets/widgets/mouse-base.svg"),
             Self::Minimal => include_str!("../../assets/widgets/mouse-minimal.svg"),
             Self::Solid => include_str!("../../assets/widgets/mouse-solid.svg"),
             Self::Cyber => include_str!("../../assets/widgets/mouse-cyber.svg"),
-            Self::Geometric => include_str!("../../assets/widgets/mouse-geometric.svg"),
             Self::Gaming => include_str!("../../assets/widgets/mouse-gaming.svg"),
         }
     }
@@ -592,12 +582,20 @@ mod tests {
 
         let mut old: toml::Table = toml::from_str("scroll_color = [1, 2, 3]").unwrap();
         let (preset, look) = take::<MouseStyle>(&mut old).unwrap();
-        assert_eq!(preset, MouseStyle::Classic, "no style = classic");
+        assert_eq!(preset, MouseStyle::Base, "no style = base");
         assert_eq!(
             look.scroll_color,
             Rgba::rgb(1, 2, 3),
             "old option still read"
         );
+        for gone in ["classic", "geometric"] {
+            let mut t: toml::Table = toml::from_str(&format!("style = \"{gone}\"")).unwrap();
+            assert_eq!(
+                take::<MouseStyle>(&mut t).unwrap().0,
+                MouseStyle::Base,
+                "{gone}"
+            );
+        }
     }
 
     #[test]

@@ -179,7 +179,7 @@ All options are optional.
 **Styles:** `style` picks the look; leave it out for the original one.
 
 - keyboard: `classic` (outlines, green press, blue glow), `modern` (3D keycaps that sink), `minimal` (labels over bars), `neon` (glowing tubes), `flat` (square tiles that invert), `glass` (see-through and glossy), `gaming` (cut corners, corner labels, red 3D press).
-- mouse: `classic`, `minimal` (thin capsule), `solid` (filled shell), `cyber` (angular, neon lines), `geometric` (triangles and circles), `gaming` (ergonomic, RGB strips).
+- mouse: `base` (clean outline, brass presses), `minimal` (thin capsule), `solid` (filled shell), `cyber` (angular, neon lines), `gaming` (ergonomic, RGB strips). Profiles that still say `classic` or `geometric` get `base`.
 
 Any option of the style can be set next to it and wins over the style's value, for example `{ widget = "keyboard", style = "neon", outline_color = [0, 255, 200], glow_size = 14 }`. Colors are `[r, g, b]` or `[r, g, b, a]`.
 

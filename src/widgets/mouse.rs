@@ -321,11 +321,7 @@ mod tests {
     use crate::widgets::snapshot::render_snapshot;
 
     fn classic(options: MouseOptions) -> Result<MouseWidget> {
-        MouseWidget::new(
-            MouseStyle::Classic.svg(),
-            MouseStyle::Classic.look(),
-            options,
-        )
+        MouseWidget::new(MouseStyle::Base.svg(), MouseStyle::Base.look(), options)
     }
 
     #[test]
@@ -346,9 +342,9 @@ mod tests {
                 .iter()
                 .filter(|(_, r)| matches!(r, Role::Scroll(_)))
                 .count(),
-            6
+            2
         );
-        assert_eq!(widget.size, (220.0, 300.0));
+        assert_eq!(widget.size, (220.0, 320.0));
     }
 
     #[test]

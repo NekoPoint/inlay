@@ -14,7 +14,7 @@
 # Widgets (options are optional):
 #   keyboard        style = "classic" | "modern" | "minimal" | "neon" | "flat" | "glass" | "gaming",
 #                   preset = "default" | "full", plus any option of the style (see docs/USAGE.md)
-#   mouse           style = "classic" | "minimal" | "solid" | "cyber" | "geometric" | "gaming",
+#   mouse           style = "base" | "minimal" | "solid" | "cyber" | "gaming",
 #                   scroll_highlight = true | false (wheel half lights in scroll direction),
 #                   scroll_color = [r, g, b] (default blue, distinct from click green)
 #   mouse-movement  radius, padding, elements, element_size = [w, h], fade_factor,
