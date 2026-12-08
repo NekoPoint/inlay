@@ -13,8 +13,6 @@ by [Vaelit (NekoPoint)](https://github.com/NekoPoint)
 
 ---
 
-![The overlay with a few keys and a mouse button held](docs/images/overlay.png)
-
 Inlay is a transparent, click-through input overlay for Windows. It's a single native exe: no browser, no installer, and you don't need OBS to use it.
 
 ## Features
