@@ -1,0 +1,371 @@
+VAELIT PROPRIETARY SOFTWARE LICENSE
+Version 1.3 — Inlay Project
+
+Copyright (c) 2026 Vaelit (NekoPoint)
+
+IMPORTANT PROJECT-SPECIFIC NOTICE
+
+This License is specific to the Inlay project identified below. It applies only to Project Materials that the Licensor owns or is otherwise legally entitled to license under this License. Third-Party Materials and components covered by separate licenses remain subject to those licenses.
+
+Project name: Inlay
+Licensor: Vaelit (also known as NekoPoint)
+First publication year: 2026
+Official project page: https://github.com/NekoPoint/inlay
+Licensing and permission contact: gaminggac123@gmail.com
+Governing law: Ukraine
+Applicable legal framework: the laws of Ukraine, including the Civil Code of Ukraine, the Law of Ukraine “On Copyright and Related Rights”, and the Law of Ukraine “On Private International Law”, each as amended and subject to mandatory applicable law.
+
+This document is a project-specific custom proprietary freeware license for Inlay. It is not an OSI-approved Open Source license and should not be described as an “Open Source License” or as granting Open Source rights. It permits certain free, non-commercial uses and redistribution of unmodified official copies, while reserving other rights to the Licensor. This document is not legal advice or a guarantee that every provision will be enforceable. Mandatory provisions of Ukrainian law, applicable international treaties, and any other mandatory law that applies to a particular recipient or transaction prevail over inconsistent terms of this License.
+
+INLAY-SPECIFIC LICENSING NOTICE
+
+Inlay is based in part on Overlay Input, originally published at:
+https://github.com/m51v5/overlay-input
+
+To the extent that any code or other material included in Inlay originates
+from, is copied from, or is otherwise covered by the MIT License applicable
+to Overlay Input, that material remains subject to that MIT License. This
+License does not replace, narrow, or cancel permissions granted by the MIT
+License. The relevant copyright notice and full MIT permission notice must
+be retained with copies or substantial portions of MIT-covered materials as
+required by the MIT License.
+
+This License applies only to original Inlay materials independently created
+by Vaelit (NekoPoint), and to other materials that Vaelit is legally entitled
+to license under these terms. Third-Party Materials remain subject to their
+respective licenses. The precise files and portions covered by separate
+licenses must be identified in the release-specific THIRD_PARTY_NOTICES file
+or equivalent accompanying documentation, as applicable.
+
+Nothing in this notice claims ownership of Third-Party Materials or restricts
+rights granted by the MIT License or any other applicable Third-Party License.
+
+===============================================================================
+
+1. INTRODUCTION AND PURPOSE
+
+1.1. This Vaelit Proprietary Software License (the “License”) establishes the conditions under which the software project identified in the Project-Specific Notice above (the “Project”) may be accessed, downloaded, installed, executed, used, and redistributed in an unmodified form.
+
+1.2. The License is intended to make the Project conveniently available to individuals, educational institutions, non-profit organisations, communities, teams, and other users for permitted non-commercial purposes, without implying that the Project has been dedicated to the public domain or that the underlying intellectual property has been transferred to any recipient.
+
+1.3. The Licensor wishes to permit the ordinary use of the Project and the circulation of authentic, unmodified copies, while retaining control over the creation and distribution of modified versions, commercial exploitation, extraction and reuse of proprietary components, and other activities that are not expressly permitted by this License.
+
+1.4. The permissions in this License are limited permissions. A person receiving the Project receives only the rights expressly granted in this document, together with any additional rights that may arise under non-waivable applicable law or under a separate third-party license. No permission should be inferred merely because a technical action is possible, because a file is accessible, because a repository is publicly visible, or because the Licensor has not objected to a particular activity.
+
+1.5. This License is intended to be read as a whole. Its provisions should be interpreted consistently with one another, with the specific permissions taking precedence over general restrictions only to the extent expressly stated. Nothing in this License is intended to remove, narrow, or override a permission that a third-party license independently grants to a recipient.
+
+1.6. Where this License is presented as contractual terms, acceptance and formation of any agreement must occur in a manner recognised by applicable law. Merely making this document available online does not, by itself, prove that every recipient has accepted every contractual obligation. Where affirmative assent is required, the Licensor should present the License before the relevant use and obtain a clear acceptance action or other legally sufficient evidence of consent.
+
+2. DEFINITIONS
+
+For the purposes of this License, the following terms have the meanings set out below. Singular terms include the plural where the context reasonably requires it.
+
+2.1. “Licensor” means Vaelit, also known as NekoPoint, in the capacity of the author, maintainer, publisher, or rights holder of the materials that the Licensor is legally entitled to license. The use of a pseudonym or project identity does not expand the Licensor’s ownership to materials owned by another person or entity.
+
+2.2. “Project” means the software product identified in the Project-Specific Notice, including the particular release, version, edition, or distribution to which this License is attached or expressly referenced.
+
+2.3. “Project Materials” means the original materials included in or distributed as part of the Project to the extent that the Licensor owns, controls, or is otherwise authorised to license the relevant rights. Depending on the Project, these materials may include original source code, object code, executable files, scripts, interface elements, original visual designs, artwork, icons, graphics, text, documentation, layouts, original configuration files, and other original creative material.
+
+2.4. “Third-Party Materials” means any software, code, library, framework, package, module, font, image, icon, dataset, documentation, media asset, or other material for which the Licensor does not own all relevant rights or which is supplied under a separate license, permission, or set of terms. Third-Party Materials include, without limitation, components distributed under MIT, Apache-2.0, GPL, LGPL, BSD, MPL, Creative Commons, commercial, or other licenses.
+
+2.5. “Official Copy” means a copy of the Project distributed by the Licensor or a copy that is identical in its Project Materials to the corresponding official release. An archive may contain an Official Copy together with this License, applicable third-party notices, checksums, documentation, or other unaltered accompanying files without thereby becoming a modified version of the executable itself.
+
+2.6. “Modified Version” means a version of the Project in which any Project Materials have been changed, adapted, translated, patched, replaced, supplemented, removed, rearranged, or otherwise altered in a way that creates a changed version of those materials. This includes modified executable files, unofficial builds, patches intended to alter Project Materials, modified source distributions, and derivative versions that incorporate or are based upon proprietary Project Materials. Ordinary use of settings, preferences, themes, profiles, or other configuration options deliberately provided by the Project for users is not, by itself, a Modified Version.
+
+2.7. “Non-Commercial Use” means use for personal, educational, informational, hobby, testing, accessibility, community, charitable, or other purposes that are not Commercial Use as defined below. The fact that a user is an organisation, school, team, association, club, or non-profit entity does not, by itself, make that user’s activity commercial. The actual purpose and circumstances of the particular use are relevant.
+
+2.8. “Commercial Use” means use of the Project or Project Materials primarily for commercial advantage, monetary compensation, or the operation or provision of a paid product or service. It includes, for example, charging for access to the Project; selling, renting, leasing, licensing, or supplying it for a fee; placing it behind a paid subscription or paywall; bundling it as a paid part of another product or service; using it as an integral part of a paid service supplied to customers; or using it to provide a service for which the user receives payment. A use does not become Commercial Use solely because the user is an organisation or because the user’s website or hosting platform displays ordinary general advertising, provided that access to the Project itself remains free and no payment or commercial service is conditioned on obtaining or using the Project.
+
+2.9. “Redistribute” or “Redistribution” means to provide, publish, upload, mirror, transmit, share, make available for download, or otherwise supply a copy of the Project to another person, whether directly or through a website, repository, archive, software catalogue, collection, distribution platform, or other medium.
+
+2.10. “Written Permission” means a clear, affirmative permission given by the Licensor in a written form that can reasonably be retained and verified, including an email or a written statement issued through an official project channel. Silence, failure to respond, a past permission for a different project, or permission granted to another person does not constitute Written Permission.
+
+2.11. “Documentation” means user guides, help pages, release notes, instructions, and other materials that the Licensor identifies as documentation for the Project, excluding Third-Party Materials that carry their own terms.
+
+2.12. “Branding” means the Project’s name, logo, icons used as brand identifiers, visual identity, distinctive product marks, and other identifiers that the Licensor uses to distinguish the Project, to the extent the Licensor owns or controls the relevant rights.
+
+3. OWNERSHIP AND RESERVATION OF RIGHTS
+
+3.1. The Project is licensed, not sold. The recipient does not acquire ownership of the Project, the Project Materials, the source code, the executable files, the Documentation, or any intellectual property rights in them merely by downloading, installing, executing, or receiving a copy.
+
+3.2. Subject to rights held by third parties and applicable law, the Licensor retains all right, title, and interest in and to the Project Materials, including all copyrights and other intellectual property rights owned or controlled by the Licensor. All rights not expressly granted by this License are reserved.
+
+3.3. Nothing in this License transfers to a recipient any ownership interest in the Project Materials. A recipient’s permission to use or redistribute an Official Copy is a limited permission to perform the actions expressly described in this License; it is not a transfer, assignment, sale, or unrestricted grant of the underlying intellectual property.
+
+3.4. The Licensor may identify the Project as a work authored, developed, maintained, or published by Vaelit (NekoPoint), where that description is accurate. A recipient must not falsely claim to be the author or original developer of the Project or of Project Materials created by the Licensor.
+
+3.5. The Licensor makes no claim under this License to ownership of Third-Party Materials, nor to any material that the Licensor is not legally entitled to license. Third-Party Materials remain subject to the rights and conditions of their respective authors and licensors.
+
+4. LIMITED PERMISSION FOR FREE NON-COMMERCIAL USE
+
+4.1. Subject to continuous compliance with this License, the Licensor grants each recipient a limited, non-exclusive, worldwide, royalty-free, non-transferable permission to download, install, execute, and use the Official Copy of the Project for Non-Commercial Use.
+
+4.2. The permission in Section 4.1 allows ordinary operation of the Project for its intended purpose. It includes the right to install the Project on devices controlled by the recipient, run it, use its normal functions, change user-facing settings provided by the Project, and maintain a reasonable backup copy of the Official Copy for the recipient’s own archival or recovery purposes.
+
+4.3. The permission may be exercised by an individual, school, educational institution, non-profit organisation, community, club, team, or other group, provided the particular use remains Non-Commercial Use and complies with all other provisions of this License.
+
+4.4. The organisational status of a user is not the sole test. A non-profit or educational organisation may use the Project for permitted educational, charitable, administrative, or community purposes. A business or other for-profit organisation may not use the Project in Commercial Use without Written Permission, even if the organisation obtained the Project free of charge.
+
+4.5. The recipient may not treat the free availability of the Project as permission to use it in any activity that this License defines as Commercial Use. Free download and commercial use are separate matters; permission for the former does not imply permission for the latter.
+
+4.6. The permission in this Section applies only to the Project Materials that the Licensor is entitled to license under this License. Where Third-Party Materials are included, their separate license terms continue to govern those materials.
+
+5. FREE REDISTRIBUTION OF UNMODIFIED OFFICIAL COPIES
+
+5.1. Subject to the conditions in this Section, the Licensor permits recipients to Redistribute an Official Copy of the Project to other persons free of charge and for Non-Commercial purposes.
+
+5.2. Permitted forms of free Redistribution include sharing the Official Copy with another individual; providing a download from a personal or community website; maintaining a mirror; listing the Official Copy in a software catalogue; including the Official Copy in a collection of free software; or making the Official Copy available through a public file-hosting or software-distribution platform.
+
+5.3. The recipient may place an Official Copy inside an archive or installer collection, provided that the Project executable and its accompanying files are not altered, the required license and copyright notices are retained, the recipient does not charge for access to the Project, and the collection is not presented as an authorised commercial bundle.
+
+5.4. The recipient must not charge a download fee, access fee, subscription fee, rental fee, licensing fee, mandatory donation, or other payment as a condition of obtaining or using the Project. The recipient must not place the Project itself behind a paywall or make access conditional upon purchasing another product or service.
+
+5.5. The recipient may not sell, rent, lease, sublicense, or commercially bundle the Project or an Official Copy. Any such activity requires Written Permission, even if the recipient believes that the Project is only a small part of a larger distribution.
+
+5.6. General advertising displayed by a hosting platform or website is not, by itself, a breach of this Section where the Project remains freely accessible, the user is not required to pay, and the Project is not being marketed or sold as a paid product or service. This limited clarification does not authorise direct monetisation of the Project or any other Commercial Use.
+
+5.7. Every redistributed Official Copy must remain unmodified. The recipient may add a surrounding archive, a neutral download description, a checksum, or a link to the official project page, but may not change the executable, remove required notices, replace the Licensor’s identity, or represent the redistributed file as a different product.
+
+5.8. The recipient must take reasonable steps to ensure that the license text and any required Third-Party Materials notices accompany the redistributed copy. If the distribution format makes it impractical to place all notices next to the executable, the recipient must include them in the same archive or in accompanying documentation in a manner that is reasonably accessible to recipients.
+
+5.9. Permission to redistribute an Official Copy does not grant permission to redistribute source code, create a source-code mirror, publish a modified build, distribute patches that alter Project Materials, or provide a derivative version, except where a Third-Party License independently authorises the relevant activity for the Third-Party Materials covered by that license.
+
+6. RESTRICTIONS ON MODIFICATION AND DERIVATIVE VERSIONS
+
+6.1. Except for activities expressly permitted by a Third-Party License or permitted or required by mandatory applicable law (including statutory exceptions and limitations that cannot lawfully be excluded by contract), the recipient is not granted permission to modify, adapt, translate, patch, alter, transform, or create derivative works from the Project Materials.
+
+6.2. The restriction in Section 6.1 applies whether the proposed modification is intended for private use, public use, testing, experimentation, publication, or distribution. The recipient does not receive a general right to create private modified copies merely because those copies will not be shared with other people.
+
+6.3. Without Written Permission, the recipient must not create, publish, distribute, offer, host, advertise, or otherwise make available a Modified Version of the Project or any modified version of proprietary Project Materials.
+
+6.4. Without Written Permission, the recipient must not publish or distribute source-code changes, patches, unofficial builds, forks, ports, adaptations, translations, repackaged modified versions, or other derivative versions that incorporate or are based on Project Materials licensed under this License.
+
+6.5. The recipient must not remove, disable, bypass, or alter license notices, copyright notices, attribution information, or technical notices included in Project Materials, except to the extent a non-waivable applicable law expressly permits or requires the relevant action.
+
+6.6. The recipient must not extract proprietary Project Materials for separate use, reuse them in another project, incorporate them into another application, or distribute them as stand-alone assets, code, libraries, templates, designs, or components without Written Permission.
+
+6.7. The recipient must not represent a Modified Version as an Official Copy, must not imply that the Licensor has approved or supported a Modified Version without Written Permission, and must not use the Licensor’s identity to create a misleading impression of authorship, endorsement, affiliation, or responsibility.
+
+6.8. Nothing in this Section restricts the exercise of rights that a Third-Party License independently grants in relation to Third-Party Materials. However, the existence of Third-Party Materials under a permissive license does not, by itself, grant permission to modify or redistribute proprietary Project Materials owned by the Licensor.
+
+7. SOURCE CODE, INSPECTION, AND ACCESS
+
+7.1. This License does not require the Licensor to publish, provide, maintain, or deliver source code, build scripts, development tools, private repositories, design files, unreleased materials, or internal documentation.
+
+7.2. If the Licensor makes some Project source code publicly visible, that visibility does not automatically grant rights to modify, reproduce, redistribute, incorporate, or create derivative works from the portions covered by this License. Those portions remain subject to this License unless a separate written license says otherwise.
+
+7.3. A recipient may view publicly displayed materials for the purpose of understanding the Project, evaluating whether to use it, preparing a review, reporting a defect, or discussing its operation. Such viewing does not create a general license to copy or reuse proprietary source code or assets in another project.
+
+7.4. The Licensor is not required to accept contributions, pull requests, patches, bug fixes, suggestions, translations, or other submissions. If the Licensor voluntarily accepts a contribution, the terms governing that contribution must be agreed separately where needed. Submission alone does not transfer ownership to the Licensor and does not grant the submitter rights beyond those separately established.
+
+7.5. Nothing in this License prevents a recipient from reporting a security issue, bug, or defect to the Licensor through an available project contact method. The recipient should avoid publishing confidential or sensitive details before allowing the Licensor a reasonable opportunity to assess the report, where doing so is appropriate and lawful.
+
+8. COMMERCIAL USE AND SPECIAL PERMISSION
+
+8.1. Commercial Use is not included in the permissions granted by this License. A recipient must obtain Written Permission from the Licensor before engaging in Commercial Use of Project Materials licensed under this License.
+
+8.2. Examples of Commercial Use include the activities described in Section 2.8. This Section is illustrative only and must be interpreted consistently with the definition in Section 2.8; it does not expand or narrow that definition.
+
+8.3. A recipient who wishes to obtain commercial permission should contact the Licensor using the contact method identified in the Project-Specific Notice or on the official project page. The request should describe the intended use, the relevant organisation or individual, the expected distribution or audience, and whether payment, revenue, or other commercial benefit is involved.
+
+8.4. The Licensor may grant or refuse a request for commercial permission at the Licensor’s discretion, subject to applicable law. The Licensor may grant permission subject to additional conditions, a separate agreement, a fee, attribution requirements, duration limits, territory limits, or restrictions on the relevant use.
+
+8.5. A commercial permission granted for one person, organisation, project, version, or use does not automatically extend to another person, organisation, project, version, or use. Any extension must be clearly included in the Written Permission.
+
+8.6. The absence of a response from the Licensor must not be interpreted as approval. The recipient must wait for affirmative Written Permission before commencing a proposed Commercial Use.
+
+9. REVIEWS, SCREENSHOTS, RECORDINGS, AND PUBLIC DISCUSSION
+
+9.1. Notwithstanding the restrictions elsewhere in this License, the Licensor grants recipients broad, worldwide, royalty-free permission to create, publish, display, distribute, communicate, and monetise independent reviews, tutorials, demonstrations, educational materials, commentary, news coverage, comparisons, and other media that show or discuss the Project.
+
+9.2. This permission includes the use of screenshots, screen recordings, photographs of the Project running, video demonstrations, interface captures, and reasonable excerpts of the Project’s visible operation, including in monetised videos, websites, publications, streams, presentations, and social-media content.
+
+9.3. A recipient does not need to obtain advance approval from the Licensor merely to publish an honest review, tutorial, demonstration, screenshot, or recording that is permitted by this Section. Attribution and a link to the official project page are appreciated but are not mandatory under this Section, unless a separate Third-Party License or applicable law requires otherwise for particular material.
+
+9.4. This permission is a permission to depict, discuss, review, and demonstrate the Project. It is not permission to distribute the Project’s source code, create a Modified Version, extract proprietary assets for reuse, sell the Project, or imply that the Licensor endorses the creator or their content.
+
+9.5. Recipients may express favourable, unfavourable, or neutral opinions about the Project. Nothing in this License is intended to prevent criticism, discussion, comparison, commentary, or good-faith reporting of defects, provided that the recipient does not falsely claim authorship, impersonate the Licensor, or otherwise violate applicable law.
+
+10. AUTHORSHIP, COPYRIGHT NOTICES, AND ATTRIBUTION
+
+10.1. Recipients must not remove, obscure, falsify, or replace copyright notices, authorship notices, license notices, or other legal notices that accompany the Project Materials, except where a non-waivable applicable law permits or requires otherwise.
+
+10.2. Recipients must not claim that they created, authored, originally developed, or own the Project or Project Materials authored by the Licensor. Recipients must not knowingly publish false statements that misattribute the origin of the Project.
+
+10.3. Where a recipient redistributes an Official Copy, the recipient must preserve the Licensor’s copyright and license notices and include this License with the redistributed copy, together with any relevant Third-Party Materials notices.
+
+10.4. This Section does not prevent a recipient from accurately describing their own work, such as a review, tutorial, translation of their own commentary, independent guide, or separate tool, provided that the description does not falsely claim ownership of the Project or of the Licensor’s original Project Materials.
+
+10.5. A recipient must not use the Licensor’s name, pseudonym, account name, or identity in a manner likely to mislead others into believing that the recipient is the Licensor or an authorised representative of the Licensor.
+
+11. PROJECT NAME, LOGO, AND BRANDING
+
+11.1. This License does not grant general ownership or unrestricted trademark rights in the Project’s name, logo, icons used as brand identifiers, or other Branding. All rights in Branding owned or controlled by the Licensor are reserved.
+
+11.2. Recipients may use the Project’s name and relevant Branding to identify the Official Copy accurately, link to the official project page, describe compatibility, or refer to the Project in a review, tutorial, demonstration, news report, or other permitted editorial context under Section 9.
+
+11.3. Except for the limited identification and editorial uses in Section 11.2, recipients must not use Branding in a way that suggests sponsorship, endorsement, official status, partnership, or authorisation by the Licensor without Written Permission.
+
+11.4. Recipients must not register or use confusingly similar project names, domains, repository names, social-media accounts, product listings, or logos for the purpose of impersonating the Project, misleading users about the source of a product, or interfering with the Licensor’s ability to identify the Official Copy.
+
+11.5. The restrictions in this Section do not prevent lawful references to the Project, fair commentary, criticism, comparison, or any other use that cannot lawfully be restricted.
+
+12. THIRD-PARTY MATERIALS AND SEPARATE LICENSES
+
+12.1. The Project may include, depend upon, link to, bundle, or otherwise interact with Third-Party Materials. Such materials are not automatically relicensed under this License merely because they are included in the Project or distributed in the same archive, installer, or repository.
+
+12.2. Each Third-Party Material remains subject to its own license, copyright notice, attribution requirement, and other applicable terms. Where a Third-Party License grants permissions that differ from this License, the Third-Party License controls the relevant Third-Party Material to the extent of the difference.
+
+12.3. Nothing in this License is intended to reduce, withdraw, narrow, or override a permission already granted by a third-party rights holder under a separate license. In particular, if a component is distributed under the MIT License, the permissions granted by that MIT License continue to apply to that component in accordance with its terms.
+
+12.4. Where the MIT License applies to a component, the relevant copyright notice and the full MIT permission notice must be retained in copies or substantial portions of that component as required by the MIT License. The Licensor’s own additional Project Materials may be subject to this License only to the extent the Licensor owns or controls the applicable rights and the use of this License does not purport to cancel rights granted in the MIT-covered component.
+
+12.5. Where a Third-Party License requires a copy of its license text, attribution, source-code offer, notice file, disclosure, or other condition, the distributor of the Project must comply with that requirement. The recipient must not assume that this License replaces the need to read or comply with Third-Party Licenses.
+
+12.6. If a Third-Party License expressly permits a recipient to modify, redistribute, or commercially use a Third-Party Material, this License does not withdraw that permission as it applies to that Third-Party Material. Such permission does not automatically extend to the Licensor’s proprietary Project Materials or to the Project as a whole.
+
+12.7. For each release, the Licensor must include or make available alongside the Project a separate THIRD_PARTY_NOTICES file, dependency manifest, acknowledgements document, or equivalent notice identifying Third-Party Materials and their applicable licenses, to the extent reasonably practicable. Such a notice does not replace any license text, copyright notice, or other material that a Third-Party License requires to accompany a distribution. The absence of a consolidated notice does not eliminate any obligations imposed by the applicable Third-Party Licenses.
+
+12.8. If the Project is a derivative work or includes code from another project, the original license and notices applicable to that code must be preserved and respected. This License applies only to those Project Materials that the Licensor is entitled to license under its own terms.
+
+12.9. A Project may contain or be distributed together with components, materials, or portions that are subject to a license other than this License. This may occur because those materials were created by third parties, because the Project is based on or incorporates another project, or because the Licensor has deliberately chosen to distribute different components of the same Project under separate licenses.
+
+12.10. Each such component, material, or portion remains governed by the separate license expressly applicable to it. A recipient is entitled to exercise the permissions granted by that separate license in relation to the component it covers, subject to that license's own terms and conditions. For example, where a component is covered by the MIT License, the recipient may exercise the rights granted by the MIT License for that component, provided that the MIT License's conditions are met.
+
+12.11. This License does not withdraw, narrow, or replace permissions granted by another applicable license. Equally, another license applicable to a particular component does not automatically apply to the Project as a whole or grant rights to other Project Materials that are not covered by that separate license. The applicable license must be determined separately for each component or portion.
+
+12.12. Where different components of the same Project are subject to different licenses, the Licensor must identify those components and their applicable licenses in a reasonably clear notice, file, directory, or other accompanying documentation. For each release, the notice must distinguish, to the extent reasonably practicable, the Project Materials covered by this License from Third-Party Materials covered by separate licenses. A recipient must respect the license applicable to each component. If the applicable license for a component cannot reasonably be identified, this License must not be interpreted as granting rights that the Licensor does not own or control, or as cancelling rights that may arise under another valid license.
+
+12.13. If a component is covered by more than one valid license, the recipient may rely on the licensing options actually offered by the relevant rights holder, subject to the terms of the selected license and applicable law. Nothing in this Section requires a recipient to comply with this License for a component that is not licensed under it, except to the extent that the recipient's use also involves other Project Materials that are covered by this License.
+
+13. NO SUBLICENSING OR TRANSFER OF RIGHTS
+
+13.1. Except for the limited right to redistribute an unmodified Official Copy under Section 5, the recipient may not sublicense, assign, transfer, rent, lease, lend for compensation, or otherwise grant another person rights in the Project Materials licensed under this License.
+
+13.2. A recipient who redistributes an Official Copy does not become a licensor of the Project. The recipient may pass along the same Official Copy with the required notices, but may not grant broader rights, waive restrictions, issue conflicting permissions, or represent that the recipient controls the Licensor’s intellectual property.
+
+13.3. The recipient may not extract any part of the Project Materials and offer that part as a separate product, library, package, template, asset collection, source-code module, or development resource without Written Permission.
+
+14. NO IMPLIED RIGHTS; NO WAIVER
+
+14.1. No permission, right, license, assignment, or waiver is granted by implication, estoppel, acquiescence, failure to enforce, or by any other method not expressly set out in this License or a separate Written Permission.
+
+14.2. If the Licensor does not immediately enforce a provision of this License, that delay does not necessarily mean that the Licensor has waived the provision or given up the right to enforce it later.
+
+14.3. A waiver or permission relating to one recipient, event, release, or activity is limited to the scope clearly stated in the relevant written document. It must not be treated as a general amendment to this License or as permission for other recipients.
+
+14.4. Any amendment to this License must be published or communicated in a written form that clearly identifies the amended text and the projects or versions to which it applies.
+
+15. UPDATES, NEW VERSIONS, AND PROJECT CHANGES
+
+15.1. The Licensor may publish updates, patches, new versions, previews, experimental builds, replacement releases, or discontinued editions of the Project at the Licensor’s discretion.
+
+15.2. The Licensor is not required to provide updates, maintain compatibility with previous versions, continue support for a particular operating system, preserve a particular feature, or keep any release available indefinitely.
+
+15.3. Unless a release notice states otherwise, this License applies to each release of the Project distributed with this License or explicitly identified as being subject to it.
+
+15.4. The Licensor may publish a revised version of this License for future releases. A revised license does not retroactively remove permissions already validly granted for an earlier copy, except to the extent permitted by the prior license and applicable law. A recipient should check the license accompanying the particular release they obtained.
+
+15.5. Where a future version includes new Third-Party Materials or changes the licensing of particular components, the Licensor should provide or update the relevant notices so that recipients can identify the terms governing those materials.
+
+16. TERMINATION AND CONSEQUENCES OF BREACH
+
+16.1. The permissions granted by this License remain in effect only while the recipient complies with its applicable terms.
+
+16.2. To the extent permitted by applicable law, a material breach of this License terminates the recipient’s permissions concerning the affected Project Materials. Where a breach can reasonably be corrected, the Licensor may provide written notice describing the breach and allow a reasonable period, such as fourteen (14) days, for the recipient to correct it. Nothing in this Section requires the Licensor to provide a cure period where immediate action is reasonably necessary to prevent ongoing infringement, misuse, impersonation, or other material harm, subject to applicable law.
+
+16.3. Upon termination, the recipient must stop the activity that was not permitted and, where applicable, stop using, publishing, or distributing copies of the Project Materials for which the permission has terminated. The recipient must remove or disable unauthorised Modified Versions and unauthorised commercial distributions under the recipient’s control, to the extent legally and technically practicable.
+
+16.4. Termination does not cancel rights that a recipient independently holds under a Third-Party License. It also does not cancel permissions that cannot lawfully be terminated or rights that have already vested and cannot be withdrawn under applicable law.
+
+16.5. The provisions concerning ownership, restrictions, notices, third-party licenses, disclaimers, limitations of liability, dispute resolution, and any other provisions that by their nature should survive termination will continue to apply to the extent permitted by law.
+
+17. DISCLAIMER OF WARRANTIES
+
+17.1. TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, THE PROJECT AND PROJECT MATERIALS ARE PROVIDED “AS IS” AND “AS AVAILABLE”, WITHOUT WARRANTIES, REPRESENTATIONS, OR CONDITIONS OF ANY KIND, WHETHER EXPRESS, IMPLIED, STATUTORY, OR OTHERWISE.
+
+17.2. WITHOUT LIMITING SECTION 17.1, THE LICENSOR DISCLAIMS IMPLIED WARRANTIES OF MERCHANTABILITY, SATISFACTORY QUALITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE, NON-INFRINGEMENT, ACCURACY, AVAILABILITY, QUIET ENJOYMENT, AND ANY WARRANTIES THAT MAY OTHERWISE ARISE FROM COURSE OF DEALING, COURSE OF PERFORMANCE, OR USAGE OF TRADE, to the extent such disclaimers are permitted by applicable law.
+
+17.3. The Licensor does not warrant that the Project will be uninterrupted, error-free, secure, compatible with every device or environment, free from defects, or suitable for a particular purpose. The Licensor does not promise that defects will be corrected, that support will be provided, or that any feature will remain available.
+
+17.4. The recipient is responsible for deciding whether the Project is suitable for the recipient’s needs and for maintaining appropriate backups of data and system configuration. The recipient should not rely on the Project as the sole means of preserving important data or performing a safety-critical, legally regulated, or otherwise high-consequence task.
+
+17.5. Some jurisdictions do not permit the exclusion of certain warranties or impose mandatory consumer protections. In those jurisdictions, the relevant exclusions apply only to the maximum extent legally permitted, and mandatory rights remain unaffected.
+
+18. LIMITATION OF LIABILITY
+
+18.1. TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, THE LICENSOR SHALL NOT BE LIABLE FOR INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, PUNITIVE, OR CONSEQUENTIAL DAMAGES, OR FOR LOSS OF PROFITS, REVENUE, BUSINESS, GOODWILL, DATA, USE, OPPORTUNITY, OR OTHER INTANGIBLE LOSSES, ARISING OUT OF OR RELATING TO THE PROJECT OR THIS LICENSE.
+
+18.2. TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, THE LICENSOR SHALL NOT BE LIABLE FOR DAMAGES ARISING FROM THE RECIPIENT’S INSTALLATION, CONFIGURATION, USE, INABILITY TO USE, MODIFICATION ATTEMPT, DISTRIBUTION, OR RELIANCE UPON THE PROJECT, INCLUDING DAMAGES CAUSED BY ERRORS, INTERRUPTIONS, INCOMPATIBILITY, DATA LOSS, OR THIRD-PARTY SERVICES.
+
+18.3. TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, THE LICENSOR’S TOTAL AGGREGATE LIABILITY ARISING OUT OF OR RELATING TO THE PROJECT OR THIS LICENSE SHALL NOT EXCEED THE GREATER OF (A) THE AMOUNT, IF ANY, PAID BY THE RECIPIENT TO THE LICENSOR SPECIFICALLY FOR THE PROJECT DURING THE TWELVE (12) MONTHS BEFORE THE EVENT GIVING RISE TO THE CLAIM, OR (B) THE AMOUNT IN UKRAINIAN HRYVNIAS (UAH) EQUIVALENT TO TEN (10) UNITED STATES DOLLARS, CALCULATED USING THE OFFICIAL EXCHANGE RATE PUBLISHED BY THE NATIONAL BANK OF UKRAINE ON THE DATE OF THE EVENT GIVING RISE TO THE CLAIM.
+
+18.4. The limitations in this Section apply regardless of the legal theory asserted, including contract, tort, negligence, strict liability, statute, or otherwise, and even if the Licensor has been advised that such damages were possible.
+
+18.5. Nothing in this License excludes or limits liability that cannot lawfully be excluded or limited, including liability that applicable law makes non-waivable. If a particular limitation is unenforceable, it will apply only to the maximum extent permitted, and the remaining limitations will continue to apply where legally possible.
+
+19. INDEMNITY AND RESPONSIBILITY FOR UNAUTHORISED USE
+
+19.1. To the extent permitted by applicable law, a recipient who materially breaches this License and thereby causes a third-party claim against the Licensor may be responsible for losses directly resulting from that breach, subject to applicable legal requirements and any mandatory limitations.
+
+19.2. Nothing in this Section requires a recipient to indemnify the Licensor for the Licensor’s own unlawful conduct, for matters that the recipient did not cause, or for liability that cannot legally be shifted to the recipient.
+
+19.3. The recipient is responsible for ensuring that the recipient’s own Redistribution, publication, or other use complies with this License and with any Third-Party Licenses applicable to the materials the recipient distributes.
+
+20. PRIVACY, TELEMETRY, AND THIRD-PARTY SERVICES
+
+20.1. This License does not itself describe or authorise the collection of personal data. Any privacy notice, telemetry notice, account terms, or data-processing terms supplied with the Project apply separately to the extent they are valid and applicable.
+
+20.2. The Project may depend on, connect to, or interact with third-party services, websites, APIs, update servers, or platform features. Those services may be governed by separate terms and privacy policies. The Licensor does not control services operated by third parties and is not responsible for their independent availability or policies, except where applicable law provides otherwise.
+
+20.3. The recipient must comply with applicable laws and the terms governing any third-party service the recipient chooses to use with the Project.
+
+21. EXPORT, SANCTIONS, AND COMPLIANCE WITH LAW
+
+21.1. The recipient is responsible for complying with laws and regulations applicable to the recipient’s access to and use of the Project, including applicable export-control, sanctions, privacy, consumer-protection, and intellectual-property laws.
+
+21.2. Nothing in this License grants permission to use the Project in a manner that violates applicable law. If a provision of this License conflicts with a mandatory legal requirement, the mandatory legal requirement controls to the extent of the conflict.
+
+21.3. For matters governed by Ukrainian law, this License must be interpreted consistently with the applicable provisions of the Civil Code of Ukraine, the Law of Ukraine “On Copyright and Related Rights”, the Law of Ukraine “On Private International Law”, and other applicable legislation, in each case as amended. This reference is illustrative and does not exclude other mandatory laws or international treaties.
+
+22. GOVERNING LAW AND DISPUTE RESOLUTION
+
+22.1. SUBJECT TO MANDATORY LAW THAT CANNOT BE EXCLUDED, this License and the contractual relationship between the Licensor and a recipient in respect of the Project Materials covered by it are intended to be governed by the laws of Ukraine, including the Civil Code of Ukraine and the Law of Ukraine “On Copyright and Related Rights”, each as amended.
+
+22.2. The choice of Ukrainian law does not exclude or override mandatory provisions of law that apply to a particular recipient, transaction, or dispute. This includes non-waivable consumer protections, data-protection requirements, rules governing the legal capacity of individuals, applicable international treaties, and mandatory rules of private international law.
+
+22.3. Subject to mandatory jurisdiction rules, applicable international treaties, and any non-waivable rights of consumers or other protected persons, disputes arising out of or relating to this License should be submitted to the competent courts of Ukraine, with territorial and subject-matter jurisdiction determined under applicable Ukrainian procedural law. Nothing in this clause creates jurisdiction where the law does not provide it or excludes a court, remedy, or protection that mandatory law requires to remain available.
+
+22.4. The parties should attempt in good faith to resolve a dispute through written communication before commencing formal proceedings, unless urgent relief is reasonably required or applicable law provides otherwise. This provision does not require either party to waive legal rights or delay a deadline imposed by law.
+
+22.5. If a court or other competent authority finds any choice-of-law or forum provision in this Section invalid or unenforceable, the applicable conflict-of-law rules, procedural rules, international treaties, and mandatory laws determine the governing law and competent forum to the extent necessary.
+
+23. SEVERABILITY AND INTERPRETATION
+
+23.1. If any provision of this License is held invalid, unlawful, or unenforceable, that provision will be limited or modified to the minimum extent necessary to make it enforceable, if such modification is legally permitted. If modification is not permitted, the provision will be severed, and the remaining provisions will continue in effect to the extent they can operate independently.
+
+23.2. The invalidity of one provision does not automatically invalidate the entire License unless the remaining provisions cannot reasonably operate without it or applicable law requires a different result.
+
+23.3. Headings are provided for convenience and do not limit or expand the meaning of the provisions. Words such as “including” and “for example” are illustrative and do not limit the general meaning of the words that precede them.
+
+23.4. If a translation of this License is provided, the English text controls in the event of an inconsistency, except to the extent that mandatory Ukrainian law requires the Ukrainian-language text or another language version to control for a particular recipient or transaction. A translation may be supplied for convenience and does not create additional permissions or restrictions by itself.
+
+24. ENTIRE LICENSE AND WRITTEN AMENDMENTS
+
+24.1. This License, together with the Project-Specific Notice and any applicable Third-Party Licenses, constitutes the licensing terms for the Project Materials covered by this License, subject to mandatory applicable law and any separate written agreement signed or otherwise validly accepted by the relevant parties.
+
+24.2. Any separate Written Permission or commercial agreement applies only to the scope it clearly describes. If it conflicts with this License, it controls only to the extent that the written document expressly identifies the conflicting provision and states that it is intended to override it for the relevant recipient, use, or Project Materials.
+
+24.3. The Licensor may publish a new version of this License for future releases. Unless a new version expressly states otherwise and applicable law permits it, the version accompanying a recipient’s copy governs that copy.
+
+24.4. A failure to enforce a provision on one occasion does not constitute a permanent waiver of that provision or of any other provision.
+
+25. CONTACT AND PERMISSIONS
+
+25.1. Requests for commercial use, modification, derivative works, ports, forks, source-code reuse, separate component use, special distribution arrangements, or other activities requiring Written Permission should be sent using the contact method identified in the Project-Specific Notice or on the official project page.
+
+25.2. A request should identify the Project, the version, the relevant Project Materials, the intended activity, the expected audience, whether the activity is commercial, and the period for which permission is requested.
+
+25.3. Unless and until Written Permission is received, the recipient must assume that the activity requiring permission is not authorised by this License.
+
+25.4. The Licensor may publish additional project-specific terms, notices, clarifications, or permission forms, provided that those materials do not purport to cancel rights that recipients already hold under Third-Party Licenses or mandatory applicable law.
