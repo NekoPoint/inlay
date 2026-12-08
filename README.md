@@ -6,6 +6,9 @@
 
 [![Platform: Windows 10/11](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d4.svg)](#download)
 [![License: Mixed](https://img.shields.io/badge/license-Mixed-orange.svg)](#license)
+[![Total Downloads](https://img.shields.io/github/downloads/NekoPoint/inlay/total?style=for-the-badge&label=Total%20Downloads)](https://github.com/NekoPoint/inlay/releases)
+
+[![Latest Release Downloads](https://img.shields.io/github/downloads/NekoPoint/inlay/latest/total?style=for-the-badge&label=Latest%20Release)](https://github.com/NekoPoint/inlay/releases/latest)
 
 by [Vaelit (NekoPoint)](https://github.com/NekoPoint)
 
