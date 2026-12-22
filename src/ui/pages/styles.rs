@@ -240,7 +240,12 @@ impl AppUi {
             if dirty {
                 save = ui.add(primary("Save")).clicked();
                 discard = ui.button("Discard").clicked();
-                ui.label(muted("Unsaved · showing on the overlay").size(SMALL));
+                ui.label(
+                    muted(format!(
+                        "Unsaved changes to \"{name}\" · showing on the overlay"
+                    ))
+                    .size(SMALL),
+                );
             } else {
                 ui.label(muted(format!("Profile \"{name}\"")).size(SMALL));
             }

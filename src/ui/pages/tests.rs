@@ -390,3 +390,19 @@ fn quit_with_changes_asks_and_can_be_cancelled() {
         "only a save started by the prompt cancels"
     );
 }
+
+#[test]
+fn styles_and_cursor_edit_the_profile_on_the_overlay() {
+    let mut host = host(&["default", "Pusto"]);
+    let ctx = context();
+    for page in [Page::Styles, Page::Cursor] {
+        host.active = Some("default".into());
+        let mut state = AppUi::new();
+        let text = "[layout]\nwidget = \"keyboard\"\n";
+        frame(&ctx, &mut state, &host, text, Vec::new());
+        state.page = page;
+        host.active = Some("Pusto".into());
+        frame(&ctx, &mut state, &host, text, Vec::new());
+        assert_eq!(state.selected.as_deref(), Some("Pusto"));
+    }
+}

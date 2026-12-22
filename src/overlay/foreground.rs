@@ -57,7 +57,7 @@ pub fn running_apps() -> Vec<String> {
     list.retain(|n| {
         !matches!(
             n.as_str(),
-            "explorer.exe" | "inlay.exe" | "textinputhost.exe"
+            "explorer.exe" | "inlay.exe" | "inlay-window.exe" | "textinputhost.exe"
         )
     });
     list
@@ -169,7 +169,7 @@ unsafe extern "system" fn on_foreground(
     }
     warn_if_elevated(window);
     // Inlay's own windows don't count: opening the app window mustn't switch profiles.
-    if let Some(name) = window_app(window).filter(|n| n != "inlay.exe")
+    if let Some(name) = window_app(window).filter(|n| n != "inlay.exe" && n != "inlay-window.exe")
         && let Ok(mut front) = FRONT_APP.lock()
     {
         *front = Some(name);

@@ -1,6 +1,7 @@
 //! Overlay widgets.
 
 pub mod adjusted;
+pub mod clicks;
 pub mod gamepad;
 pub mod keyboard;
 pub mod mouse;
@@ -27,7 +28,7 @@ use crate::render::svg::SvgShape;
 use crate::render::text::Font;
 
 pub const KNOWN_WIDGETS: &str =
-    "keyboard, mouse, mouse-movement, mouse-speed, mouse-flick, gamepad";
+    "keyboard, mouse, mouse-movement, mouse-speed, mouse-flick, gamepad, clicks-per-second";
 
 /// Shared assets widgets are built from.
 pub struct Resources {
@@ -105,6 +106,10 @@ pub fn build(name: &str, options: &toml::Table, res: &Resources) -> Result<Box<d
             parse_options(name, options)?,
         )?),
         "mouse-flick" => Box::new(mouse_flick::MouseFlickWidget::new(
+            &res.verdana,
+            parse_options(name, options)?,
+        )?),
+        "clicks-per-second" => Box::new(clicks::ClicksWidget::new(
             &res.verdana,
             parse_options(name, options)?,
         )?),

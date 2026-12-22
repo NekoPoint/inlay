@@ -57,6 +57,10 @@ pub struct Profile {
     #[serde(default)]
     #[schemars(skip)]
     pub monitors: std::collections::BTreeMap<String, MonitorPlacement>,
+    /// Cursor effects of this profile; without it the app-wide ones from `state.toml` apply.
+    #[serde(default)]
+    #[schemars(skip)]
+    pub cursor: Option<crate::cursor_style::CursorEffects>,
     /// Edited by the layout builder, not as a form field.
     #[schemars(skip)]
     pub layout: Node,
@@ -206,8 +210,49 @@ impl Anchor {
     }
 }
 
-/// `profiles/` next to the exe; dev builds use the working dir's (`cargo run` from the repo). Not created here: see `seed_profiles`.
+/// Put next to the exe by the installer: Program Files isn't writable.
+pub const INSTALLED_MARKER: &str = "installed.marker";
+
+/// The installer's unsigned copy for the app window: a UIAccess exe can't start itself (error 740).
+pub const WINDOW_EXE: &str = "inlay-window.exe";
+
+/// The exe that shortcuts and autostart should run, also when asked from the window's copy.
+pub fn main_exe() -> std::io::Result<PathBuf> {
+    std::env::current_exe().map(main_of)
+}
+
+fn main_of(exe: PathBuf) -> PathBuf {
+    if exe.file_name().is_some_and(|n| n == WINDOW_EXE) {
+        exe.with_file_name("inlay.exe")
+    } else {
+        exe
+    }
+}
+
+/// `%APPDATA%\Inlay` for an installed copy.
+fn installed_data_dir(exe_dir: &Path, app_data: Option<PathBuf>) -> Option<PathBuf> {
+    app_data
+        .filter(|_| exe_dir.join(INSTALLED_MARKER).is_file())
+        .map(|d| d.join("Inlay"))
+}
+
+/// Whether the setup program put this exe here.
+pub fn installed() -> bool {
+    std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.join(INSTALLED_MARKER).is_file()))
+        .unwrap_or(false)
+}
+
+/// `profiles/` next to the exe, or in `%APPDATA%\Inlay` when installed; dev builds use the working dir's (`cargo run` from the repo). Not created here: see `seed_profiles`.
 pub fn profiles_dir() -> Result<PathBuf> {
+    let app_data = std::env::var_os("APPDATA").map(PathBuf::from);
+    if let Some(dir) = std::env::current_exe()
+        .ok()
+        .and_then(|p| installed_data_dir(p.parent()?, app_data))
+    {
+        return Ok(dir.join("profiles"));
+    }
     let exe_dir = std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(|d| d.join("profiles")));
@@ -222,6 +267,11 @@ pub fn profiles_dir() -> Result<PathBuf> {
         exe_dir
     };
     dir.context("no location for the profiles folder")
+}
+
+/// A shipped profile nobody has changed.
+pub fn is_builtin(name: &str, text: &str) -> bool {
+    BUILTIN_PROFILES.iter().any(|p| p == &(name, text))
 }
 
 /// A new folder gets every example profile; an existing one only gets `default.toml` back if it's gone.
@@ -451,5 +501,31 @@ mod tests {
         assert_eq!(Anchor::BottomLeft.position(area, size, off), (10, 730));
         assert_eq!(Anchor::BottomRight.position(area, size, off), (890, 730));
         assert_eq!(Anchor::Center.position(area, size, (0, 0)), (450, 375));
+    }
+}
+
+#[cfg(test)]
+mod installed_tests {
+    use super::*;
+
+    #[test]
+    fn the_window_copy_points_back_at_the_main_exe() {
+        let main = PathBuf::from("app/inlay.exe");
+        assert_eq!(main_of(PathBuf::from("app").join(WINDOW_EXE)), main);
+        assert_eq!(main_of(main.clone()), main);
+    }
+
+    #[test]
+    fn only_a_marked_copy_keeps_data_in_app_data() {
+        let dir = std::env::temp_dir().join(format!("inlay_marker_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let data = Some(PathBuf::from("data"));
+        assert_eq!(installed_data_dir(&dir, data.clone()), None);
+        std::fs::write(dir.join(INSTALLED_MARKER), "").unwrap();
+        assert_eq!(
+            installed_data_dir(&dir, data),
+            Some(PathBuf::from("data/Inlay"))
+        );
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

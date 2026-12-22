@@ -1,10 +1,11 @@
 //! What the mouse cursor does on screen for viewers: a ring where a button is clicked, a halo that
 //! follows it (filled while a button is held) and arrows for the wheel. Each is a small click-through
-//! window of its own; the OBS Browser Source doesn't carry them, screen capture does.
+//! window of its own for the screen; the OBS cursor source gets their positions and draws them itself.
 
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
+use serde_json::{Value, json};
 use windows::Win32::Foundation::POINT;
 use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONEAREST, MonitorFromPoint};
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
@@ -25,7 +26,8 @@ enum Kind {
 }
 
 struct Mark {
-    window: OverlayWindow,
+    /// Made when first shown on screen.
+    window: Option<OverlayWindow>,
     at: POINT,
     scale: f32,
     started: Instant,
@@ -44,20 +46,42 @@ pub struct CursorFx {
     spare: Vec<OverlayWindow>,
     held: Option<MouseButton>,
     moved: Option<Instant>,
-    visible: bool,
+    /// Where effects go now: screen windows, the OBS cursor source, both or neither.
+    screen: bool,
+    stream: bool,
     hide_from_capture: bool,
 }
 
 impl CursorFx {
     pub fn set(&mut self, settings: CursorEffects) {
-        self.settings = settings.clamped();
-        self.forget();
+        let settings = settings.clamped();
+        // Every preview edit of a profile lands here; only a real change restarts the effects.
+        if settings != self.settings {
+            self.settings = settings;
+            self.forget();
+        }
     }
 
-    /// Effects show only with the overlay on screen.
-    pub fn set_visible(&mut self, visible: bool) {
-        self.visible = visible;
-        if !visible {
+    /// The screen windows, with the overlay on screen.
+    pub fn set_visible(&mut self, screen: bool) {
+        if self.screen && !screen {
+            self.on_cursor = None;
+            self.trail_window = None;
+            self.marks.iter_mut().for_each(|m| m.window = None);
+            self.spare.clear();
+        }
+        self.screen = screen;
+        self.drop_if_unseen();
+    }
+
+    /// The OBS cursor source, while a page reads it.
+    pub fn set_stream(&mut self, stream: bool) {
+        self.stream = stream;
+        self.drop_if_unseen();
+    }
+
+    fn drop_if_unseen(&mut self) {
+        if !self.screen && !self.stream {
             self.forget();
             self.held = None;
         }
@@ -80,7 +104,7 @@ impl CursorFx {
 
     /// True if the next frame has something to draw or move.
     pub fn on_input(&mut self, event: &InputEvent, now: Instant) -> bool {
-        if !self.visible {
+        if !self.screen && !self.stream {
             return false;
         }
         match *event {
@@ -145,31 +169,22 @@ impl CursorFx {
         let Some((at, scale)) = cursor() else {
             return;
         };
-        if let Some(window) = &self.on_cursor {
-            window.raise();
-        }
         if self.marks.len() >= MARKS {
             let old = self.marks.remove(0);
-            self.spare.push(old.window);
+            self.spare.extend(old.window);
         }
-        match self.window() {
-            Ok(mut window) => {
-                window.set_visible(true);
-                self.marks.push(Mark {
-                    window,
-                    at,
-                    scale,
-                    started: now,
-                    kind,
-                });
-            }
-            Err(e) => tracing::warn!("cursor effect: {e:#}"),
-        }
+        self.marks.push(Mark {
+            window: None,
+            at,
+            scale,
+            started: now,
+            kind,
+        });
     }
 
-    /// Draws every effect; true while something is still fading.
+    /// Draws every effect on screen; true while something is still fading.
     pub fn render(&mut self, now: Instant) -> Result<bool> {
-        if !self.visible {
+        if !self.screen && !self.stream {
             return Ok(false);
         }
         self.render_marks(now)?;
@@ -190,9 +205,10 @@ impl CursorFx {
             let lasts = Duration::from_millis(ms.into());
             let t = now.saturating_duration_since(mark.started).as_secs_f32() / lasts.as_secs_f32();
             if t >= 1.0 {
-                let mut mark = self.marks.remove(i);
-                mark.window.set_visible(false);
-                self.spare.push(mark.window);
+                if let Some(mut window) = self.marks.remove(i).window {
+                    window.set_visible(false);
+                    self.spare.push(window);
+                }
                 continue;
             }
             let pixmap = match mark.kind {
@@ -200,7 +216,19 @@ impl CursorFx {
                 Kind::Scroll { up } => style::scroll(&settings.scroll, t, up, mark.scale),
             };
             if let Some(pixmap) = pixmap {
-                mark.window.present_centered(&pixmap, mark.at)?;
+                let at = mark.at;
+                if self.screen {
+                    if self.marks[i].window.is_none() {
+                        self.marks[i].window = Some(self.window()?);
+                    }
+                    if let Some(window) = &mut self.marks[i].window {
+                        window.set_visible(true);
+                        window.present_centered(&pixmap, at)?;
+                        // Context menus, tooltips and the taskbar are topmost too and may have
+                        // come later.
+                        window.raise();
+                    }
+                }
             }
             i += 1;
         }
@@ -222,7 +250,7 @@ impl CursorFx {
             .collect();
         let scale = cursor().map_or(1.0, |(_, scale)| scale);
         let drawn = style::trail(&fx, &points, scale);
-        if drawn.is_some() && self.trail_window.is_none() {
+        if self.screen && drawn.is_some() && self.trail_window.is_none() {
             self.trail_window = Some(self.window()?);
         }
         if let Some(window) = &mut self.trail_window {
@@ -230,6 +258,7 @@ impl CursorFx {
                 Some((pixmap, (x, y))) => {
                     window.set_visible(true);
                     window.present_at(&pixmap, POINT { x, y })?;
+                    window.raise();
                 }
                 None => window.set_visible(false),
             }
@@ -239,17 +268,13 @@ impl CursorFx {
 
     /// True while the halo is due to hide, so frames keep coming until it does.
     fn render_on_cursor(&mut self, now: Instant) -> Result<bool> {
-        let idle = Duration::from_secs(self.settings.halo.idle_s.into());
-        let still = !idle.is_zero()
-            && self
-                .moved
-                .is_none_or(|t| now.saturating_duration_since(t) >= idle);
-        let halo = self.settings.halo.on && !still;
+        let idle = self.settings.halo.idle_s > 0;
+        let halo = self.halo_shown(now);
         let held = self.held.map(|b| self.color(b));
         let drawn = cursor().and_then(|(at, scale)| {
             style::cursor_mark(&self.settings, halo, held, scale).map(|pixmap| (pixmap, at))
         });
-        if drawn.is_some() && self.on_cursor.is_none() {
+        if self.screen && drawn.is_some() && self.on_cursor.is_none() {
             self.on_cursor = Some(self.window()?);
         }
         if let Some(window) = &mut self.on_cursor {
@@ -257,11 +282,58 @@ impl CursorFx {
                 Some((pixmap, at)) => {
                     window.set_visible(true);
                     window.present_centered(&pixmap, at)?;
+                    window.raise();
                 }
                 None => window.set_visible(false),
             }
         }
-        Ok(halo && !idle.is_zero())
+        Ok(halo && idle)
+    }
+
+    fn halo_shown(&self, now: Instant) -> bool {
+        let idle = Duration::from_secs(self.settings.halo.idle_s.into());
+        let still = !idle.is_zero()
+            && self
+                .moved
+                .is_none_or(|t| now.saturating_duration_since(t) >= idle);
+        self.settings.halo.on && !still
+    }
+
+    /// What the OBS cursor page draws, with positions in desktop px.
+    pub fn snapshot(&self, now: Instant) -> Value {
+        let age = |born: Instant, ms: u32| {
+            now.saturating_duration_since(born).as_secs_f32() * 1000.0 / ms as f32
+        };
+        let fx = &self.settings;
+        let marks: Vec<Value> = self
+            .marks
+            .iter()
+            .map(|m| {
+                let POINT { x, y } = m.at;
+                match m.kind {
+                    Kind::Click(color) => {
+                        json!({ "x": x, "y": y, "s": m.scale, "c": color, "t": age(m.started, fx.clicks.ms) })
+                    }
+                    Kind::Scroll { up } => {
+                        json!({ "x": x, "y": y, "s": m.scale, "up": up, "t": age(m.started, fx.scroll.ms) })
+                    }
+                }
+            })
+            .collect();
+        let trail: Vec<_> = self
+            .trail
+            .iter()
+            .map(|(p, born)| (p.x, p.y, age(*born, fx.trail.ms)))
+            .collect();
+        let at = cursor().map(|(p, s)| (p.x, p.y, s));
+        json!({
+            "fx": fx,
+            "at": at,
+            "halo": self.halo_shown(now),
+            "held": self.held.map(|b| self.color(b)),
+            "marks": marks,
+            "trail": trail,
+        })
     }
 }
 
@@ -280,13 +352,30 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_stream_gets_the_marks_without_any_window() {
+        let mut fx = CursorFx::default();
+        fx.set(CursorEffects::presets()[0].1);
+        fx.set_stream(true);
+        let now = Instant::now();
+        let click = InputEvent::MouseButton {
+            button: MouseButton::Left,
+            pressed: true,
+        };
+        assert!(fx.on_input(&click, now));
+        assert!(fx.render(now).unwrap());
+        let state = fx.snapshot(now);
+        assert_eq!(state["marks"][0]["c"], json!(fx.settings.clicks.left));
+        assert_eq!(state["fx"]["clicks"]["shape"], "ring");
+    }
+
+    #[test]
     fn hidden_effects_ignore_input() {
         let mut fx = CursorFx::default();
         let (_, on) = CursorEffects::presets()[0];
         fx.set(on);
         let event = InputEvent::MouseMove { dx: 1.0, dy: 0.0 };
         assert!(!fx.on_input(&event, Instant::now()));
-        fx.visible = true;
+        fx.screen = true;
         assert!(fx.on_input(&event, Instant::now()));
     }
 }

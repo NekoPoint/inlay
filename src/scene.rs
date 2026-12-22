@@ -527,6 +527,7 @@ mod perf {
             ("mouse-movement", ""),
             ("mouse-speed", ""),
             ("mouse-flick", ""),
+            ("clicks-per-second", ""),
             ("gamepad", ""),
             ("gamepad", "style = \"dualsense\""),
         ];

@@ -255,6 +255,10 @@ impl App {
         }
         self.hidden = display == Display::Hidden;
         self.cursor.set_visible(display == Display::Screen);
+        if self.hidden {
+            self.cursor.set_stream(false);
+            self.send_cursor(Instant::now());
+        }
         // Hidden = no input capture at all (raw input unregistered).
         event_loop.listen_device_events(if self.hidden {
             DeviceEvents::Never
@@ -412,6 +416,8 @@ impl App {
         self.scene = Some(scene);
         // Glow sprites are keyed by color and size; drop the old profile's so editing styles can't grow the cache.
         self.glow = GlowCache::default();
+        let cursor = self.shown.as_ref().and_then(|p| p.cursor);
+        self.cursor.set(cursor.unwrap_or(self.state.cursor));
         self.fit_to_display()?;
         self.open_screens();
         Ok(())
@@ -575,14 +581,6 @@ impl App {
             }
             ToOverlay::SetScreen { monitor, profile } => {
                 self.set_screen(monitor, profile);
-                Ok(())
-            }
-            ToOverlay::SetCursor(effects) => {
-                self.state.cursor = effects;
-                self.cursor.set(effects);
-                self.save_state();
-                self.dirty = true;
-                self.send_status();
                 Ok(())
             }
             ToOverlay::SetHideFromCapture(hide) => {
@@ -770,6 +768,8 @@ impl App {
         for screen in &mut self.screens {
             self.dirty |= screen.on_input(&event, now);
         }
+        let watched = self.browser.as_ref().is_some_and(|b| b.cursor_watched());
+        self.cursor.set_stream(watched && !self.hidden);
         self.dirty |= self.cursor.on_input(&event, now);
     }
 
@@ -830,7 +830,30 @@ impl App {
             Ok(fading) => self.animating |= fading,
             Err(e) => tracing::warn!("cursor effects: {e:#}"),
         }
+        self.send_cursor(now);
         Ok(())
+    }
+
+    /// The effects for the OBS cursor source; each page picks the monitor it shows.
+    fn send_cursor(&self, now: Instant) {
+        let Some(browser) = self.browser.as_ref().filter(|b| b.cursor_watched()) else {
+            return;
+        };
+        let monitors = monitor_infos();
+        let mut state = self.cursor.snapshot(now);
+        state["monitors"] = monitors
+            .iter()
+            .map(|m| {
+                let [left, top, right, bottom] = m.bounds;
+                serde_json::json!([left, top, right - left, bottom - top])
+            })
+            .collect();
+        // A page without `?screen=` shows the overlay's monitor.
+        state["own"] = self.scene.as_ref().map_or(0, |s| s.monitor).into();
+        if self.hidden {
+            state["at"] = serde_json::Value::Null;
+        }
+        browser.send_cursor(&state.to_string());
     }
 
     /// The main overlay: its screen window and the OBS stream.
@@ -873,13 +896,26 @@ impl App {
         let highlight = self.highlight.as_ref().zip(scene.highlight_opacity);
         let drawn = Instant::now();
         if streaming && let Some(browser) = &self.browser {
+            // Where the frame is on its monitor, so the OBS source can put it there.
+            let monitors = monitor_infos();
+            let monitor = monitors.get(scene.monitor).or(monitors.first());
+            let (size, at) = monitor.map_or(((pixmap.width(), pixmap.height()), (0, 0)), |m| {
+                let [l, t, r, b] = m.work_area;
+                let frame = (pixmap.width() as i32, pixmap.height() as i32);
+                let (x, y) = scene.anchor.position((l, t, r, b), frame, offset);
+                let [left, top, right, bottom] = m.bounds;
+                (
+                    ((right - left) as u32, (bottom - top) as u32),
+                    (x - left, y - top),
+                )
+            });
             match highlight {
                 Some((layer, highlight_opacity)) => {
                     let mut frame = pixmap.clone();
                     composite_layers(&mut frame, pixmap, scene.opacity, layer, highlight_opacity);
-                    browser.send(&frame, 1.0);
+                    browser.send(&frame, 1.0, size, at);
                 }
-                None => browser.send(pixmap, scene.opacity),
+                None => browser.send(pixmap, scene.opacity, size, at),
             }
         }
         if window.is_visible() {

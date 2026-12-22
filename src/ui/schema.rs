@@ -4,6 +4,7 @@ use serde_json::{Map, Value, json};
 
 use crate::profile::Profile;
 use crate::profile::style::{KeyStyle, MouseLook};
+use crate::widgets::clicks::ClicksOptions;
 use crate::widgets::gamepad::GamepadOptions;
 use crate::widgets::keyboard::KeyboardOptions;
 use crate::widgets::mouse::MouseOptions;
@@ -22,6 +23,7 @@ pub fn all() -> Value {
             "mouse-speed": schemars::schema_for!(SpeedOptions),
             "mouse-flick": schemars::schema_for!(FlickOptions),
             "gamepad": schemars::schema_for!(GamepadOptions),
+            "clicks-per-second": schemars::schema_for!(ClicksOptions),
         },
         "styles": {
             "keyboard": schemars::schema_for!(KeyStyle),

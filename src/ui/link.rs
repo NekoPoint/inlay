@@ -28,7 +28,6 @@ pub enum ToOverlay {
     SetDisplay(Display),
     SetHideFromCapture(bool),
     SetShowWindowAtStart(bool),
-    SetCursor(crate::cursor_style::CursorEffects),
     /// Quit the whole app; the window has already asked about unsaved changes.
     Quit,
 }
@@ -93,7 +92,11 @@ pub struct WindowProcess {
 impl WindowProcess {
     /// Starts `inlay.exe --ui`; `on_message` runs on a reader thread, with `None` when the process ends.
     pub fn spawn(mut on_message: impl FnMut(Option<ToOverlay>) + Send + 'static) -> Result<Self> {
-        let exe = std::env::current_exe().context("find own exe")?;
+        let mut exe = std::env::current_exe().context("find own exe")?;
+        let window_exe = exe.with_file_name(crate::profile::WINDOW_EXE);
+        if window_exe.is_file() {
+            exe = window_exe;
+        }
         let mut child = Command::new(exe)
             .arg("--ui")
             .stdin(Stdio::piped())

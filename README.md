@@ -16,7 +16,7 @@ by [Vaelit (NekoPoint)](https://github.com/NekoPoint)
 
 ---
 
-Inlay puts your inputs on screen for streams, tutorials and recordings. It draws a transparent window that stays on top and ignores clicks, so whatever is underneath keeps working. One native exe, nothing to install, and OBS is optional.
+Inlay puts your inputs on screen for streams, tutorials and recordings. It draws a transparent window that stays on top and ignores clicks, so whatever is underneath keeps working. Install it or run it from a folder; OBS is optional.
 
 | Start screen | Profile editor |
 |---|---|
@@ -36,6 +36,7 @@ Inlay puts your inputs on screen for streams, tutorials and recordings. It draws
 | Speed | How fast the mouse is moving |
 | Flick | Sudden, fast mouse jumps |
 | Gamepad | Xbox and DualSense controllers |
+| Clicks per second | Clicks and key presses in the last second, with the best one so far |
 
 ## How it behaves
 
@@ -45,29 +46,31 @@ Inlay puts your inputs on screen for streams, tutorials and recordings. It draws
 - **Your layout.** Add widgets to a canvas and drag them where you want, with undo, a grid and snapping. Individual keys or whole key groups can be hidden. Saving applies the change immediately.
 - **Your styles.** Save a tuned look as a file, edit it, share it.
 - **Per-game profiles.** A profile can switch on by itself while its game is in front.
-- **Cursor effects.** Click marks, a highlight, a trail and scroll arrows, with your own saved presets.
+- **Cursor effects.** Click marks, a highlight, a trail and scroll arrows, kept per profile, with your own saved presets. They show on screen and in OBS.
 - **Updates.** A button in Settings, or `inlay-update.exe`; profiles and settings stay.
+- **OBS in one button.** **Set up OBS** asks what your viewers should see and builds the scenes itself.
 - **Made for OBS.** Add the overlay as a Browser Source for true transparency: no window to keep open and no color key. You can also show it on your own screen while keeping it out of recordings.
 
 ## Install
 
-Download the zip from the [Releases](https://github.com/NekoPoint/inlay/releases/latest) page.
+Download **`inlay-v<version>-setup.exe`** from the [Releases](https://github.com/NekoPoint/inlay/releases/latest) page and run it. The zip is for running without installing.
 
 | File | Inside |
 |---|---|
+| `inlay-v<version>-setup.exe` | Installs to Program Files; profiles and settings live in `%APPDATA%\Inlay` |
 | `inlay-<version>-windows-x64.zip` | `inlay.exe`, `LICENSE-MIT`, `LICENSE-VPSL`, `THIRD_PARTY_LICENSES.html` |
 
-Extract it to a folder of its own and run `inlay.exe`.
+Run the installer, or extract the zip to a folder of its own and run `inlay.exe`. On its first start an installed copy brings over the profiles and settings of the portable one you used before (found through its desktop shortcut, autostart entry, or a folder in Downloads, Desktop or Documents); otherwise copy them into `%APPDATA%\Inlay` yourself.
 
 - Windows 10 or 11, 64-bit.
-- No installer. Admin rights are needed only for games that themselves run as administrator.
-- The exe is unsigned, so SmartScreen may warn on first launch. Choose **More info**, then **Run anyway**.
+- The installer asks for admin rights. Its optional **above the Start menu** box signs the installed `inlay.exe` with a certificate made on your PC (the private key is deleted right away) and trusts it; uninstalling removes it. Otherwise admin rights are needed only for games that themselves run as administrator.
+- The downloads are unsigned, so SmartScreen may warn on first launch. Choose **More info**, then **Run anyway**.
 
 ## First run
 
 1. Launch `inlay.exe`. The overlay appears in the bottom-left corner and the app window opens.
-2. On the start screen pick where the overlay is shown and press **Show** on a profile. For OBS, copy the Browser Source address instead.
-3. Click a profile card to edit its widgets and placement, then press **Save**.
+2. On the start screen pick where the overlay is shown and click a profile to use it. For OBS, press **Set up OBS**.
+3. In the profile that opens, edit its widgets and placement, then press **Save**.
 4. Open **Styles** to choose the keyboard and mouse look.
 5. Close the window. Inlay keeps running in the tray. Double-click the tray icon to bring the window back, and use `Ctrl+Alt+F12` to hide or show the overlay.
 
@@ -75,7 +78,7 @@ Extract it to a folder of its own and run `inlay.exe`.
 
 Inlay only draws what you press. It doesn't record keystrokes and sends nothing off your computer. The one network listener is the OBS Browser Source server, bound to `127.0.0.1`. See [SECURITY.md](SECURITY.md) for details.
 
-Everything it stores sits beside the exe: `profiles/`, `settings.toml`, `state.toml` and `logs/`. To remove it completely, switch off **Start with Windows** in Settings and delete the folder.
+A portable copy keeps everything beside the exe: `profiles/`, `settings.toml`, `state.toml` and `logs/`; to remove it, switch off **Start with Windows** in Settings and delete the folder. An installed copy keeps them in `%APPDATA%\Inlay`; uninstall it from Windows **Apps**, then delete that folder if you don't want them.
 
 ## Docs
 

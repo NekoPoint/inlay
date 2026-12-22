@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.4.0
+
+### Added
+
+- **Set up OBS:** a button that asks what viewers should see and builds the scenes in OBS itself.
+- **Clicks per second** widget: clicks and key presses in the last second, with the best second so far.
+- **Cursor effects in OBS:** a second Browser Source, `http://127.0.0.1:7381/cursor`, carries them.
+- **Installer** (`inlay-v*-setup.exe`): installs to Program Files with a Start menu entry and an uninstaller; profiles and settings live in `%APPDATA%\Inlay`; on its first start it brings over those of the portable copy you used before. Optionally lets cursor effects show above the Start menu. The zip stays for portable use.
+
+### Changed
+
+- Clicking a profile card puts it on the overlay as well as opening it.
+- Cursor effects belong to the profile: each one can have its own, and they switch with it (per-game profiles included). Profiles without their own keep using the ones you had.
+
+### Fixed
+
+- Cursor effects stay above context menus, tooltips and the taskbar.
+- **Styles** and **Cursor** edit the profile that is on the overlay, so **Save** no longer lands in the one that was open before.
+- The OBS Browser Source no longer stops showing after its page has been reloaded a few times.
+
 ## 0.3.0
 
 ### Changed

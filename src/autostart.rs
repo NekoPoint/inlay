@@ -1,6 +1,6 @@
 //! "Start with Windows": a per-user Run entry holding this exe's path.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use windows::Win32::Foundation::ERROR_FILE_NOT_FOUND;
@@ -16,7 +16,7 @@ const LEGACY_VALUE: PCWSTR = w!("Overlay Input");
 
 /// On only if the entry starts this exe; a copy moved elsewhere reads as off.
 pub fn is_enabled() -> bool {
-    let (Ok(exe), Some(current)) = (std::env::current_exe(), read()) else {
+    let (Ok(exe), Some(current)) = (crate::profile::main_exe(), read()) else {
         return false;
     };
     current == run_command(&exe)
@@ -26,7 +26,7 @@ pub fn set(enabled: bool) -> Result<()> {
     // Best effort: an old entry would start the pre-rename exe alongside this one.
     let _ = unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN_KEY, LEGACY_VALUE) };
     if enabled {
-        let exe = std::env::current_exe().context("find own exe")?;
+        let exe = crate::profile::main_exe().context("find own exe")?;
         let data: Vec<u16> = run_command(&exe).encode_utf16().chain([0]).collect();
         unsafe {
             RegSetKeyValueW(
@@ -47,6 +47,11 @@ pub fn set(enabled: bool) -> Result<()> {
         }
         result.ok().context("remove the Windows startup entry")
     }
+}
+
+/// The exe Windows starts, ours or a copy elsewhere.
+pub fn entry() -> Option<PathBuf> {
+    read().map(|command| PathBuf::from(command.trim_matches('"')))
 }
 
 fn run_command(exe: &Path) -> String {

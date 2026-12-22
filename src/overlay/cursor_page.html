@@ -1,0 +1,112 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Inlay cursor</title>
+<style>html,body{margin:0;height:100%;background:transparent;overflow:hidden}
+canvas{width:100%;height:100%;object-fit:contain}</style></head>
+<body><canvas id="c"></canvas><script>
+// Draws what cursor_style.rs draws on screen; keep the two alike.
+const c = document.getElementById('c'), g = c.getContext('2d');
+let state = null;
+// `?screen=2` is the second monitor, numbered as on the Cursor page.
+const screen = Number(new URLSearchParams(location.search).get('screen'));
+
+const rgba = ([r, g_, b], a) => `rgba(${r},${g_},${b},${Math.max(0, Math.min(1, a))})`;
+const circle = (x, y, r) => { const p = new Path2D(); p.arc(x, y, Math.max(r, 0.5), 0, 2 * Math.PI); return p; };
+const square = (x, y, r) => { const p = new Path2D(); r = Math.max(r, 0.5); p.rect(x - r, y - r, 2 * r, 2 * r); return p; };
+const fill = (p, color) => { g.fillStyle = color; g.fill(p); };
+const line = (p, color, width) => { g.strokeStyle = color; g.lineWidth = width; g.stroke(p); };
+
+function click(fx, m) {
+  const size = fx.size * m.s, width = Math.min(fx.thickness * m.s, size / 4);
+  const eased = 1 - (1 - m.t) ** 2, grown = fx.shrink ? 1 - eased : eased;
+  const r = (size / 2 - width) * (0.25 + 0.75 * grown), a = fx.opacity / 100 * (1 - m.t);
+  const solid = rgba(m.c, a), soft = rgba(m.c, a * 0.3);
+  if (fx.shape === 'ring' || fx.shape === 'square') {
+    const p = fx.shape === 'ring' ? circle(m.x, m.y, r) : square(m.x, m.y, r * 0.85);
+    fill(p, soft); line(p, solid, width);
+  } else if (fx.shape === 'circle') {
+    fill(circle(m.x, m.y, r), rgba(m.c, a * 0.75));
+  } else if (fx.shape === 'double-ring') {
+    line(circle(m.x, m.y, r), solid, width);
+    line(circle(m.x, m.y, r * 0.55), solid, width * 0.7);
+  } else {
+    const rays = fx.shape === 'cross' ? 4 : 8, p = new Path2D();
+    for (let i = 0; i < rays; i++) {
+      const dx = Math.cos(2 * Math.PI * i / rays), dy = Math.sin(2 * Math.PI * i / rays);
+      p.moveTo(m.x + dx * r * 0.5, m.y + dy * r * 0.5);
+      p.lineTo(m.x + dx * r, m.y + dy * r);
+    }
+    line(p, solid, width);
+  }
+}
+
+function scroll(fx, m) {
+  const size = fx.size * m.s, way = m.up ? -1 : 1, w = size * 0.16, h = size * 0.11;
+  const base = m.y + way * (size * 0.3 + size * 0.14 * m.t), color = rgba(fx.color, 1 - m.t);
+  const p = new Path2D();
+  for (const back of fx.shape === 'double-chevron' ? [0, 1.1] : [0]) {
+    const tip = base - way * h * back;
+    p.moveTo(m.x - w, tip - way * h); p.lineTo(m.x, tip); p.lineTo(m.x + w, tip - way * h);
+  }
+  if (fx.shape === 'triangle') { p.closePath(); fill(p, color); } else line(p, color, size * 0.08);
+}
+
+function onCursor(fx, [x, y, s], halo, held) {
+  const h = fx.halo;
+  if (halo) {
+    const width = h.thickness * s, r = h.size * s / 2 - width, a = h.opacity / 100;
+    if (h.shape === 'circle') { const p = circle(x, y, r); fill(p, rgba(h.color, a * 0.45)); line(p, rgba(h.color, a), width); }
+    else if (h.shape === 'ring') line(circle(x, y, r), rgba(h.color, a), width);
+    else if (h.shape === 'square') { const p = square(x, y, r * 0.85); fill(p, rgba(h.color, a * 0.3)); line(p, rgba(h.color, a), width); }
+    else for (let i = 10; i >= 1; i--) fill(circle(x, y, r * i / 10), rgba(h.color, a * 0.11));
+  }
+  if (held && fx.held.on) {
+    const a = fx.held.opacity / 100, width = 3 * s, p = circle(x, y, fx.held.size * s / 2 - width);
+    fill(p, rgba(held, a * 0.6)); line(p, rgba(held, a), width);
+  }
+}
+
+function draw() {
+  requestAnimationFrame(draw);
+  if (!state) return;
+  const v = state;
+  state = null;
+  const [left, top, w, h] = v.monitors[screen - 1] ?? v.monitors[v.own] ?? v.monitors[0];
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, w, h);
+  g.setTransform(1, 0, 0, 1, -left, -top);
+  g.lineCap = g.lineJoin = 'round';
+  const trail = v.fx.trail, scale = v.at ? v.at[2] : 1;
+  for (let i = 1; i < v.trail.length; i++) {
+    const [ax, ay] = v.trail[i - 1], [bx, by, age] = v.trail[i];
+    const left = Math.max(0, Math.min(1, 1 - age)), p = new Path2D();
+    p.moveTo(ax, ay); p.lineTo(bx, by);
+    line(p, rgba(trail.color, trail.opacity / 100 * left), trail.width * scale * (0.3 + 0.7 * left));
+  }
+  if (v.at) onCursor(v.fx, v.at, v.halo, v.held);
+  for (const m of v.marks) {
+    if (m.t >= 1) continue;
+    if (m.c) click(v.fx.clicks, m); else scroll(v.fx.scroll, m);
+  }
+}
+
+async function run() {
+  try {
+    const r = await fetch('/cursor-frames', {cache: 'no-store'});
+    const rd = r.body.pipeThrough(new TextDecoderStream()).getReader();
+    let rest = '';
+    for (;;) {
+      const {done, value} = await rd.read();
+      if (done) break;
+      const lines = (rest + value).split('\n');
+      rest = lines.pop();
+      // Only the newest matters.
+      if (lines.length) state = JSON.parse(lines[lines.length - 1]);
+    }
+  } catch (e) {}
+  c.width = c.width;
+  setTimeout(run, 1000);
+}
+run();
+requestAnimationFrame(draw);
+</script></body></html>

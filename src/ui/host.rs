@@ -72,7 +72,6 @@ pub enum Command {
     SetDisplay(Display),
     SetHideFromCapture(bool),
     SetShowWindowAtStart(bool),
-    SetCursor(crate::cursor_style::CursorEffects),
     /// Save a cursor preset under this name, or delete it with `None`.
     StoreCursorPreset {
         name: String,
@@ -84,6 +83,8 @@ pub enum Command {
         profile: Option<String>,
     },
     CreateShortcut,
+    /// Build the scenes in OBS.
+    SetupObs(crate::obs::Answers),
     /// Ask GitHub for a newer release.
     CheckUpdate,
     /// Start `inlay-update.exe` and quit, so it can replace the program.
@@ -118,6 +119,8 @@ pub enum Command {
 /// What a command gives back.
 pub enum Reply {
     Done,
+    /// The scenes made in OBS.
+    Obs(Vec<String>),
     Profile(Value),
     /// The newer version, if there is one.
     Update(Option<String>),

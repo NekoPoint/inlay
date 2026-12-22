@@ -31,6 +31,7 @@ use crate::overlay::{monitor_infos, running_apps};
 use crate::profile::{self, Profile, css};
 use crate::scene::Scene;
 use crate::settings;
+use crate::settings::Display;
 use crate::update;
 use crate::widgets::Resources;
 
@@ -224,7 +225,6 @@ impl WindowApp {
             Command::SetDisplay(display) => ToOverlay::SetDisplay(*display),
             Command::SetHideFromCapture(on) => ToOverlay::SetHideFromCapture(*on),
             Command::SetShowWindowAtStart(on) => ToOverlay::SetShowWindowAtStart(*on),
-            Command::SetCursor(effects) => ToOverlay::SetCursor(*effects),
             Command::Preview(profile) => match json_to_toml("preview", profile) {
                 Ok(text) => ToOverlay::Preview(text),
                 Err(e) => return self.finish(command, Err(e)),
@@ -358,6 +358,7 @@ impl WindowApp {
                 self.host.start_with_windows = autostart::is_enabled();
                 Ok(Reply::Done)
             }
+            Command::SetupObs(answers) => self.setup_obs(answers),
             Command::CreateShortcut => {
                 crate::shortcut::create().map_err(|e| format!("{e:#}"))?;
                 Ok(Reply::Done)
@@ -369,6 +370,14 @@ impl WindowApp {
                     update::newer(&release.version, env!("CARGO_PKG_VERSION"))
                         .then_some(release.version),
                 ))
+            }
+            // An installed copy can't replace itself in Program Files: the new setup does that.
+            Command::RunUpdate if profile::installed() => {
+                std::process::Command::new("explorer")
+                    .arg("https://github.com/NekoPoint/inlay/releases/latest")
+                    .spawn()
+                    .map_err(|e| format!("open the download page: {e}"))?;
+                Ok(Reply::Done)
             }
             Command::RunUpdate => {
                 let updater = settings::app_dir(&self.profiles_dir).join("inlay-update.exe");
@@ -473,6 +482,41 @@ impl WindowApp {
             }
             _ => unreachable!("the overlay runs the others"),
         }
+    }
+
+    /// Builds the OBS scenes, then shows the overlay as answered.
+    fn setup_obs(&mut self, answers: &crate::obs::Answers) -> Outcome {
+        let url = self
+            .host
+            .obs_url
+            .clone()
+            .ok_or("Another app holds the OBS port; restart Inlay and try again.")?;
+        let screens: Vec<crate::obs::Screen> = answers
+            .screens
+            .iter()
+            .filter_map(|&index| self.host.monitors.get(index))
+            .map(|m| crate::obs::Screen {
+                index: m.index,
+                bounds: m.bounds,
+            })
+            .collect();
+        // shortcut: the window waits for OBS (seconds at most); a thread if that ever grates.
+        let made = crate::obs::server_config()
+            .and_then(|(port, password)| {
+                crate::obs::setup(port, &password, &url, answers, &screens)
+            })
+            .map_err(|e| format!("{e:#}"))?;
+        // As answered: on the player's screen as well, or only in the stream.
+        let display = if answers.on_screen {
+            Display::Screen
+        } else {
+            Display::Obs
+        };
+        self.ask(None, ToOverlay::SetDisplay(display));
+        if answers.whole_screen && answers.on_screen {
+            self.ask(None, ToOverlay::SetHideFromCapture(false));
+        }
+        Ok(Reply::Obs(made))
     }
 
     /// Games follow a renamed profile and forget a deleted one.

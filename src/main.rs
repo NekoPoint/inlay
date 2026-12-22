@@ -7,9 +7,11 @@ mod cursor;
 mod cursor_style;
 mod dialog;
 mod games;
+mod import;
 mod input;
 mod instance;
 mod logfile;
+mod obs;
 mod overlay;
 mod profile;
 mod render;
@@ -54,6 +56,11 @@ fn main() -> anyhow::Result<()> {
 
     info!(version = env!("CARGO_PKG_VERSION"), "inlay starting");
     // After logging starts, so what gets created shows in the log.
+    if profile::installed()
+        && let Err(e) = import::run(&settings::app_dir(&profiles_dir))
+    {
+        tracing::warn!("earlier data not brought over: {e:#}");
+    }
     profile::seed_profiles(&profiles_dir)?;
     let result = run(profiles_dir, launch);
     if let Err(e) = &result {

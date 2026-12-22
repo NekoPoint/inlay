@@ -101,7 +101,11 @@ impl AppUi {
             });
         }
         ui.add_space(S3);
-        group(ui, "", |ui| obs_row(ui, host));
+        let mut set_up = false;
+        group(ui, "", |ui| set_up = obs_row(ui, host));
+        if set_up {
+            self.open_obs_setup(host);
+        }
 
         ui.add_space(S5);
         ui.horizontal(|ui| {
@@ -128,6 +132,11 @@ impl AppUi {
                         if self.selected.as_deref() != Some(name.as_str()) {
                             self.open(name.clone());
                         }
+                        // Picking a profile puts it to use; with unsaved changes elsewhere it
+                        // first asks about those, and nothing switches.
+                        if !dirty && !active {
+                            self.commands.push(Command::Activate(name.clone()));
+                        }
                         self.page = Page::Profiles;
                     }
                     Some(CardAction::Show) => self.commands.push(Command::Activate(name.clone())),
@@ -141,26 +150,27 @@ impl AppUi {
     }
 }
 
-/// Where OBS finds the overlay, with a button to copy it.
-fn obs_row(ui: &mut Ui, host: &HostView) {
-    let (hint, url) = match &host.obs_url {
-        Some(url) => (
-            "In OBS: Sources → + → Browser, paste this address. Transparent, no window to keep open.",
-            Some(url),
-        ),
-        None => (
-            "Another app holds the port; restart Inlay to try again.",
-            None,
-        ),
+/// The OBS setup button; the address, for adding a source by hand, hides behind an icon. True
+/// when asked to set up.
+fn obs_row(ui: &mut Ui, host: &HostView) -> bool {
+    let mut set_up = false;
+    let hint = match &host.obs_url {
+        Some(_) => "Inlay adds the scenes to OBS itself.",
+        None => "Another app holds the port; restart Inlay to try again.",
     };
-    setting_row(ui, icon::WINDOW, "OBS Browser Source", Some(hint), |ui| {
-        if let Some(url) = url {
-            if ui.button("Copy").clicked() {
+    setting_row(ui, icon::WINDOW, "Stream with OBS", Some(hint), |ui| {
+        if let Some(url) = &host.obs_url {
+            set_up = ui.add(super::primary("Set up OBS")).clicked();
+            if ui
+                .button("Copy address")
+                .on_hover_text(format!("For a Browser Source added by hand: {url}"))
+                .clicked()
+            {
                 ui.ctx().copy_text(url.clone());
             }
-            ui.label(RichText::new(url).monospace().color(TEXT));
         }
     });
+    set_up
 }
 
 enum CardAction {
@@ -180,7 +190,7 @@ fn profile_card(
     let (outer, card) = ui.allocate_exact_size(card_size(), Sense::click());
     let card = card
         .on_hover_cursor(egui::CursorIcon::PointingHand)
-        .on_hover_text("Open to edit");
+        .on_hover_text("Use and edit this profile");
     if card.clicked() {
         action = Some(CardAction::Open);
     }
@@ -305,7 +315,7 @@ fn new_card(ui: &mut Ui) -> bool {
 }
 
 /// A display mode tile; true when clicked.
-fn choice(ui: &mut Ui, selected: bool, code: &str, title: &str, text: &str) -> bool {
+pub(super) fn choice(ui: &mut Ui, selected: bool, code: &str, title: &str, text: &str) -> bool {
     tile(ui, selected, |ui| {
         ui.set_width(ui.available_width());
         ui.set_min_height(92.0);

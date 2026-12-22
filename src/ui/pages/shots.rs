@@ -310,6 +310,24 @@ fn shots() {
             &mut s.commands,
         );
     });
+    let mut obs = host(&["default", "gamepad"]);
+    obs.monitors = vec![obs.monitors[0].clone(), obs.monitors[0].clone()];
+    obs.monitors[1].primary = false;
+    render(Page::Home, (1280.0, 900.0), "obs-setup", obs, |s| {
+        let mut two = host(&["default"]);
+        two.main_monitor = 0;
+        s.open_obs_setup(&two);
+        s.obs.as_mut().unwrap().game_only();
+    });
+    render(
+        Page::Home,
+        (1280.0, 900.0),
+        "obs-row",
+        host(&["default"]),
+        |s| {
+            s.page = Page::Home;
+        },
+    );
     shoot_with(Page::Styles, (1280.0, 1000.0), "styles-mouse", |s| {
         s.styles.set_mouse(true)
     });

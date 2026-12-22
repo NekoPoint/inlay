@@ -9,6 +9,7 @@ mod gradient;
 mod keys;
 mod library;
 mod my_styles;
+mod obs_setup;
 mod placement;
 mod preview;
 mod pro;
@@ -86,6 +87,7 @@ pub struct AppUi {
     last_seen: Option<Value>,
     edited_at: Instant,
     shortcut_made: bool,
+    obs: Option<obs_setup::ObsSetup>,
     cursor_try: cursor_page::TryField,
     /// Name box of the Cursor page's "Save preset".
     cursor_name: String,
@@ -131,6 +133,7 @@ impl AppUi {
             last_seen: None,
             edited_at: Instant::now(),
             shortcut_made: false,
+            obs: None,
             cursor_try: Default::default(),
             cursor_name: String::new(),
             screen_edit: None,
@@ -202,6 +205,7 @@ impl AppUi {
             self.notice = notice;
         }
         self.track_edits();
+        self.follow_active(host);
 
         self.nav(ui, host);
         match self.page {
@@ -247,9 +251,23 @@ impl AppUi {
         }
 
         self.name_dialog(ui.ctx(), host);
+        self.obs_dialog(ui.ctx(), host);
         self.dialogs(ui.ctx());
         self.shortcuts(ui.ctx());
         self.sync_preview(ui.ctx());
+    }
+
+    /// Styles and Cursor edit what is on the overlay, so a Save there can't land in the profile
+    /// that was merely open before. Unsaved changes stay with their profile.
+    fn follow_active(&mut self, host: &HostView) {
+        if matches!(self.page, Page::Styles | Page::Cursor)
+            && self.selected.is_some()
+            && !self.dirty()
+            && let Some(active) = &host.active
+            && self.selected.as_ref() != Some(active)
+        {
+            self.load(active.clone());
+        }
     }
 
     /// Profiles and Styles as tabs, the overlay's state, and the rest in a menu.
@@ -502,6 +520,14 @@ impl AppUi {
                 }))
             }
             (Command::RunUpdate, Err(e)) => self.update = Some(Err(e)),
+            (Command::SetupObs(_), result) => {
+                if let Some(setup) = &mut self.obs {
+                    setup.on_result(result.map(|reply| match reply {
+                        Reply::Obs(scenes) => format!("Done. New in OBS: {}.", scenes.join(", ")),
+                        _ => "Done.".into(),
+                    }));
+                }
+            }
             (Command::CreateShortcut, result) => {
                 self.shortcut_made = result.is_ok();
                 self.page_error = result.err();
@@ -510,7 +536,6 @@ impl AppUi {
                 Command::SetDisplay(_)
                 | Command::SetHideFromCapture(_)
                 | Command::SetShowWindowAtStart(_)
-                | Command::SetCursor(_)
                 | Command::StoreCursorPreset { .. }
                 | Command::SetStartWithWindows(_)
                 | Command::SetScreen { .. }

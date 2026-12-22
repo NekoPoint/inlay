@@ -38,7 +38,13 @@ jobs:
         run: cargo about generate --config scripts/licenses/about.toml --locked -o THIRD_PARTY_LICENSES.html scripts/licenses/about.hbs
       - name: Package
         run: Compress-Archive -Path target/release/inlay.exe, target/release/inlay-update.exe, LICENSE-MIT, LICENSE-VPSL, THIRD_PARTY_LICENSES.html -DestinationPath $env:ZIP
+      - name: Installer
+        run: |
+          choco install innosetup -y --no-progress
+          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DVersion=$version" installer\inlay.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
       - name: Publish
-        run: gh release create $env:GITHUB_REF_NAME $env:ZIP --title "Inlay $env:GITHUB_REF_NAME" --generate-notes --draft
+        run: gh release create $env:GITHUB_REF_NAME $env:ZIP "target/installer/inlay-$env:GITHUB_REF_NAME-setup.exe" --title "Inlay $env:GITHUB_REF_NAME" --generate-notes --draft
         env:
           GH_TOKEN: ${{ github.token }}

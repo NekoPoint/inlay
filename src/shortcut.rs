@@ -1,11 +1,11 @@
 //! "Create desktop shortcut": Inlay.lnk on the user's desktop, opening this exe's window.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use windows::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
-    CoTaskMemFree, CoUninitialize, IPersistFile,
+    CoTaskMemFree, CoUninitialize, IPersistFile, STGM_READ,
 };
 use windows::Win32::UI::Shell::{
     FOLDERID_Desktop, IShellLinkW, KF_FLAG_DEFAULT, SHGetKnownFolderPath, ShellLink,
@@ -13,15 +13,38 @@ use windows::Win32::UI::Shell::{
 use windows::core::{HSTRING, Interface};
 
 pub fn create() -> Result<()> {
-    let exe = std::env::current_exe().context("find own exe")?;
-    let desktop = unsafe {
+    let exe = crate::profile::main_exe().context("find own exe")?;
+    save(&exe, &desktop()?.join("Inlay.lnk"))
+}
+
+pub fn desktop() -> Result<PathBuf> {
+    let text = unsafe {
         let path = SHGetKnownFolderPath(&FOLDERID_Desktop, KF_FLAG_DEFAULT, None)
             .context("find the desktop")?;
         let text = path.to_string();
         CoTaskMemFree(Some(path.0 as *const _));
         text.context("desktop path")?
     };
-    save(&exe, &Path::new(&desktop).join("Inlay.lnk"))
+    Ok(text.into())
+}
+
+/// The exe a .lnk runs; `None` if there is no such link.
+pub fn target(link: &Path) -> Option<PathBuf> {
+    let init = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+    let result = (|| unsafe {
+        let shell: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
+        shell
+            .cast::<IPersistFile>()?
+            .Load(&HSTRING::from(link), STGM_READ)?;
+        let mut path = [0u16; 260];
+        shell.GetPath(&mut path, std::ptr::null_mut(), 0)?;
+        let len = path.iter().position(|c| *c == 0).unwrap_or(0);
+        windows::core::Result::Ok(PathBuf::from(String::from_utf16_lossy(&path[..len])))
+    })();
+    if init.is_ok() {
+        unsafe { CoUninitialize() };
+    }
+    result.ok().filter(|p| !p.as_os_str().is_empty())
 }
 
 fn save(exe: &Path, link: &Path) -> Result<()> {

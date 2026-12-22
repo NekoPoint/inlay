@@ -6,7 +6,8 @@ use std::time::{Duration, Instant};
 use egui::{Color32, ColorImage, Pos2, Rect, Sense, TextureHandle, TextureOptions, Ui, vec2};
 
 use super::{
-    AppUi, MUTED, R_CARD, S2, S3, S4, SMALL, STAGE, card, muted, page_header, segmented, toggle,
+    AppUi, MUTED, R_CARD, S2, S3, S4, SMALL, STAGE, card, muted, page_header, primary, segmented,
+    toggle,
 };
 use crate::cursor_style::{self as style, ClickShape, CursorEffects, HaloShape, Rgb, ScrollShape};
 use crate::ui::host::{Command, HostView};
@@ -318,8 +319,36 @@ fn settings(ui: &mut Ui, fx: &mut CursorEffects) {
 
 impl AppUi {
     pub(super) fn cursor_page(&mut self, ui: &mut Ui, host: &HostView) {
-        page_header(ui, "Cursor", |_| {});
-        let mut fx = host.cursor;
+        let Some(mut profile) = self.profile.take() else {
+            page_header(ui, "Cursor", |_| {});
+            ui.label(muted(
+                "Open or create a profile on the Profiles page first.",
+            ));
+            return;
+        };
+        let dirty = profile != self.saved;
+        let (mut save, mut discard) = (false, false);
+        let name = self.selected.clone().unwrap_or_default();
+        page_header(ui, "Cursor", |ui| {
+            if dirty {
+                save = ui.add(primary("Save")).clicked();
+                discard = ui.button("Discard").clicked();
+                ui.label(
+                    muted(format!(
+                        "Unsaved changes to \"{name}\" · showing on the overlay"
+                    ))
+                    .size(SMALL),
+                );
+            } else {
+                ui.label(muted(format!("Profile \"{name}\"")).size(SMALL));
+            }
+        });
+        // A profile without effects of its own shows the app-wide ones.
+        let current: CursorEffects = profile
+            .get("cursor")
+            .and_then(|v| serde_json::from_value(v.clone()).ok())
+            .unwrap_or(host.cursor);
+        let mut fx = current;
         let presets = CursorEffects::presets();
         let names: Vec<&str> = presets.iter().map(|(n, _)| *n).collect();
         ui.horizontal_wrapped(|ui| {
@@ -367,10 +396,12 @@ impl AppUi {
                 });
             }
         });
-        ui.label(
-            muted("Shown on your screen and in screen capture; the OBS Browser Source doesn't carry them.")
-                .size(SMALL),
-        );
+        ui.horizontal_wrapped(|ui| {
+            ui.label(muted("Shown on your screen and in screen capture.").size(SMALL));
+            if ui.button("Set up OBS").clicked() {
+                self.open_obs_setup(host);
+            }
+        });
         ui.add_space(S4);
         let width = ui.available_width();
         if width >= 860.0 {
@@ -392,8 +423,15 @@ impl AppUi {
             ui.add_space(S2);
             settings(ui, &mut fx);
         }
-        if fx != host.cursor {
-            self.commands.push(Command::SetCursor(fx));
+        if fx != current {
+            profile["cursor"] = serde_json::json!(fx);
+        }
+        if discard {
+            profile = self.saved.clone();
+        }
+        self.profile = Some(profile);
+        if save {
+            self.save();
         }
     }
 }
@@ -405,12 +443,24 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_profile_keeps_its_cursor_through_a_save() {
+        let fx = CursorEffects::presets()[1].1;
+        let tree = serde_json::json!({ "layout": { "row": [] }, "cursor": fx });
+        let text = crate::ui::host::json_to_toml("a", &tree).unwrap();
+        let profile = crate::profile::Profile::parse(&text).unwrap();
+        assert_eq!(profile.cursor, Some(fx));
+    }
+
+    #[test]
     fn a_click_in_the_field_shows_the_effect() {
         let mut host = host(&["default"]);
         host.cursor = CursorEffects::presets()[0].1;
         let ctx = context();
         let mut state = AppUi::new();
         state.page = Page::Cursor;
+        let profile = serde_json::json!({ "layout": { "row": [] } });
+        (state.started, state.saved) = (true, profile.clone());
+        state.profile = Some(profile.clone());
         let size = (1280.0, 900.0);
         let frame = |state: &mut AppUi, events| {
             run(&ctx, state, &host, events, size).textures_delta.clear();
@@ -436,12 +486,6 @@ mod tests {
         }
         assert_eq!(state.cursor_try.marks[0].2, host.cursor.clicks.left);
         assert!(!state.cursor_try.textures.is_empty(), "drawn");
-        assert!(
-            state
-                .take_commands()
-                .iter()
-                .all(|c| !matches!(c, Command::SetCursor(_))),
-            "trying changes no setting"
-        );
+        assert_eq!(state.profile, Some(profile), "trying changes no setting");
     }
 }
