@@ -18,11 +18,17 @@ pub enum ToOverlay {
     EndPreview,
     /// Show this profile.
     Activate(String),
+    /// Show this profile on another monitor too, or nothing there.
+    SetScreen {
+        monitor: usize,
+        profile: Option<String>,
+    },
     /// Register and save the show/hide hotkey; empty = none.
     SetHotkey(String),
     SetDisplay(Display),
     SetHideFromCapture(bool),
     SetShowWindowAtStart(bool),
+    SetCursor(crate::cursor_style::CursorEffects),
     /// Quit the whole app; the window has already asked about unsaved changes.
     Quit,
 }
@@ -52,6 +58,11 @@ pub struct Status {
     pub hide_from_capture: bool,
     pub obs_url: Option<String>,
     pub show_window_at_start: bool,
+    /// Other monitors: index → profile name.
+    pub screens: std::collections::BTreeMap<String, String>,
+    /// Where the overlay of the active profile is.
+    pub main_monitor: usize,
+    pub cursor: crate::cursor_style::CursorEffects,
 }
 
 pub fn send<T: Serialize>(mut pipe: impl Write, message: &T) -> io::Result<()> {

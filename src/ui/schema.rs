@@ -361,7 +361,7 @@ mod tests {
             .find(|f| f.key == "preset")
             .unwrap();
         let values: Vec<&str> = preset.options.iter().map(|o| o.value.as_str()).collect();
-        assert_eq!(values, ["default", "full"]);
+        assert_eq!(values, ["default", "full", "compact"]);
         assert!(preset.options[0].help.is_some());
     }
 

@@ -9,16 +9,17 @@ use super::{ACCENT, GREEN, MUTED, PANEL_2, TEXT, muted};
 use crate::widgets::keyboard::{KeyLayout, Preset, layout_info};
 
 fn layout(preset: Preset) -> &'static KeyLayout {
-    static LAYOUTS: OnceLock<[KeyLayout; 2]> = OnceLock::new();
-    let [default, full] =
-        LAYOUTS.get_or_init(|| [layout_info(Preset::Default), layout_info(Preset::Full)]);
+    static LAYOUTS: OnceLock<[KeyLayout; 3]> = OnceLock::new();
+    let [default, full, compact] =
+        LAYOUTS.get_or_init(|| [Preset::Default, Preset::Full, Preset::Compact].map(layout_info));
     match preset {
         Preset::Default => default,
         Preset::Full => full,
+        Preset::Compact => compact,
     }
 }
 
-const GROUPS: [&str; 7] = [
+pub(super) const GROUPS: [&str; 7] = [
     "Letters",
     "Numbers",
     "Function",

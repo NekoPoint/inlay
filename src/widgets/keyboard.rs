@@ -1,16 +1,20 @@
 //! Keyboard widget: keys drawn in the chosen style, highlighted while held, fading on release.
 
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+use anyhow::Context;
+
 use tiny_skia::{
-    BlendMode, Color, FillRule, Paint, Path, PathBuilder, Pixmap, Rect, Stroke, Transform,
+    BlendMode, Color, FillRule, GradientStop, LinearGradient, Paint, Path, PathBuilder, Pixmap,
+    Point, Rect, SpreadMode, Stroke, Transform,
 };
 
 use super::{Canvas, StaticLayer, Widget};
 use crate::input::{InputEvent, KeyCode};
-use crate::profile::style::{KeyShape, KeyStyle, LabelPosition};
+use crate::profile::style::{KeyShape, KeyStyle, LabelPosition, Rgba};
 use crate::render::easing::ease_out;
-use crate::render::glow::GlowSpec;
+use crate::render::glow::{GlowCache, GlowSpec, Sprite, blur_into_color};
 use crate::render::rounded_rect;
 use crate::render::text::Font;
 
@@ -31,7 +35,6 @@ struct Geometry {
     row_gap: f32,
     border: f32,
     padding: f32,
-    font_scale: f32,
 }
 
 impl Geometry {
@@ -43,7 +46,6 @@ impl Geometry {
             row_gap: 49.0 * k - style.key_size,
             border: style.border_width,
             padding: PADDING.max(style.glow_size + 2.0),
-            font_scale: style.font_size / FONT_PX,
         }
     }
 
@@ -118,6 +120,8 @@ pub enum Preset {
     Default,
     /// Full layout with navigation block and numpad.
     Full,
+    /// 75 %: function row, arrows and a navigation column, with a knob.
+    Compact,
 }
 
 /// One key in a row; sizes without the border, which is added on top.
@@ -129,9 +133,15 @@ struct Item {
     /// Line height: the label is centered in the first line, even on tall keys.
     line: f32,
     font: f32,
+    /// Sits this much lower than its row, like the arrows of compact boards.
+    drop: f32,
 }
 
 impl Item {
+    const fn drop(mut self, by: f32) -> Self {
+        self.drop = by;
+        self
+    }
     const fn w(mut self, w: f32) -> Self {
         self.w = w;
         self
@@ -161,6 +171,7 @@ const fn k(code: KeyCode, label: &'static str) -> Item {
         h: 40.0,
         line: 40.0,
         font: FONT_PX,
+        drop: 0.0,
     }
 }
 
@@ -172,6 +183,7 @@ const fn gap(w: f32) -> Item {
         h: 0.0,
         line: 0.0,
         font: FONT_PX,
+        drop: 0.0,
     }
 }
 
@@ -410,6 +422,140 @@ const FULL_LAYOUT: &[Row] = &[
     },
 ];
 
+/// 75 %: a function row with a knob, a column of navigation keys and dropped arrows.
+const COMPACT_LAYOUT: &[Row] = &[
+    Row {
+        height: 44.0,
+        gap_after: 14.0,
+        items: &[
+            k(C::Escape, "Esc"),
+            gap(2.6),
+            k(C::F1, "F1"),
+            k(C::F2, "F2"),
+            k(C::F3, "F3"),
+            k(C::F4, "F4"),
+            gap(5.4),
+            k(C::F5, "F5"),
+            k(C::F6, "F6"),
+            k(C::F7, "F7"),
+            k(C::F8, "F8"),
+            gap(5.4),
+            k(C::F9, "F9"),
+            k(C::F10, "F10"),
+            k(C::F11, "F11"),
+            k(C::F12, "F12"),
+            gap(4.0),
+            k(C::Delete, "Delete"),
+            gap(7.1),
+            k(C::AudioVolumeMute, ""),
+        ],
+    },
+    Row {
+        height: 44.0,
+        gap_after: 5.0,
+        items: &[
+            k(C::Backquote, "~\n`"),
+            k(C::Digit1, "!\n1"),
+            k(C::Digit2, "@\n2"),
+            k(C::Digit3, "#\n3"),
+            k(C::Digit4, "$\n4"),
+            k(C::Digit5, "%\n5"),
+            k(C::Digit6, "^\n6"),
+            k(C::Digit7, "&\n7"),
+            k(C::Digit8, "*\n8"),
+            k(C::Digit9, "(\n9"),
+            k(C::Digit0, ")\n0"),
+            k(C::Minus, "_\n-"),
+            k(C::Equal, "+\n="),
+            k(C::Backspace, "← Backspace").w(88.0),
+            gap(10.0),
+            k(C::Insert, "Insert"),
+        ],
+    },
+    Row {
+        height: 44.0,
+        gap_after: 5.0,
+        items: &[
+            k(C::Tab, "Tab").w(64.0),
+            k(C::KeyQ, "Q"),
+            k(C::KeyW, "W"),
+            k(C::KeyE, "E"),
+            k(C::KeyR, "R"),
+            k(C::KeyT, "T"),
+            k(C::KeyY, "Y"),
+            k(C::KeyU, "U"),
+            k(C::KeyI, "I"),
+            k(C::KeyO, "O"),
+            k(C::KeyP, "P"),
+            k(C::BracketLeft, "{\n["),
+            k(C::BracketRight, "}\n]"),
+            k(C::Backslash, "|\n\\").w(64.0),
+            gap(10.0),
+            k(C::End, "End"),
+        ],
+    },
+    Row {
+        height: 44.0,
+        gap_after: 5.0,
+        items: &[
+            k(C::CapsLock, "Caps Lock").w(76.0),
+            k(C::KeyA, "A"),
+            k(C::KeyS, "S"),
+            k(C::KeyD, "D"),
+            k(C::KeyF, "F"),
+            k(C::KeyG, "G"),
+            k(C::KeyH, "H"),
+            k(C::KeyJ, "J"),
+            k(C::KeyK, "K"),
+            k(C::KeyL, "L"),
+            k(C::Semicolon, ":\n;"),
+            k(C::Quote, "\"\n'"),
+            k(C::Enter, "← Enter").w(100.0),
+            gap(10.0),
+            k(C::PageUp, "PgUp"),
+        ],
+    },
+    Row {
+        height: 44.0,
+        gap_after: 5.0,
+        items: &[
+            k(C::ShiftLeft, "⇧ Shift").w(100.0),
+            k(C::KeyZ, "Z"),
+            k(C::KeyX, "X"),
+            k(C::KeyC, "C"),
+            k(C::KeyV, "V"),
+            k(C::KeyB, "B"),
+            k(C::KeyN, "N"),
+            k(C::KeyM, "M"),
+            k(C::Comma, "<\n,"),
+            k(C::Period, ">\n."),
+            k(C::Slash, "?\n/"),
+            k(C::ShiftRight, "⇧ Shift").w(76.0),
+            gap(-2.7),
+            k(C::ArrowUp, "↑").drop(10.0),
+            gap(4.7),
+            k(C::PageDown, "PgDn"),
+        ],
+    },
+    Row {
+        height: 44.0,
+        gap_after: 0.0,
+        items: &[
+            k(C::ControlLeft, "Ctrl").w(52.0),
+            k(C::SuperLeft, "Win").w(52.0),
+            k(C::AltLeft, "Alt").w(52.0),
+            k(C::Space, "").w(292.0),
+            k(C::AltRight, "Alt"),
+            k(C::Fn, "Fn"),
+            k(C::ControlRight, "Ctrl"),
+            gap(-1.3),
+            k(C::ArrowLeft, "←").drop(12.0),
+            k(C::ArrowDown, "↓").drop(12.0),
+            k(C::ArrowRight, "→").drop(12.0),
+        ],
+    },
+];
+
 #[derive(Clone, Copy)]
 enum KeyState {
     Idle,
@@ -428,6 +574,8 @@ struct Look {
 
 struct Key {
     code: KeyCode,
+    /// The widget's style, or this key's own.
+    style: Rc<KeyStyle>,
     /// Box with the 3D side, logical px relative to the widget.
     rect: (f32, f32, f32, f32),
     side: Option<Path>,
@@ -440,7 +588,10 @@ struct Key {
 pub struct KeyboardWidget {
     keys: Vec<Key>,
     size: (f32, f32),
+    inset: (f32, f32),
     style: KeyStyle,
+    /// The case behind the keys, when the style draws one.
+    plate: Option<Path>,
     /// Borders and labels never change; stroking 100 keys every frame was the main cost.
     outlines: StaticLayer,
     /// Faces, sides and idle glow at rest, under the highlights; only when the style has them.
@@ -452,6 +603,7 @@ impl Preset {
         match self {
             Preset::Default => DEFAULT_LAYOUT,
             Preset::Full => FULL_LAYOUT,
+            Preset::Compact => COMPACT_LAYOUT,
         }
     }
 }
@@ -482,12 +634,13 @@ fn place(
             let advance = geo.advance(item);
             match item.key {
                 Some((code, label)) if !hidden.contains(&code) => {
-                    bottom = bottom.max(y + geo.size(item).1);
+                    let top = y + item.drop * geo.k;
+                    bottom = bottom.max(top + geo.size(item).1);
                     placed.push(Placed {
                         code,
                         label,
                         item,
-                        at: (x, y),
+                        at: (x, top),
                     });
                     shown_in_row = true;
                     x += advance;
@@ -509,6 +662,7 @@ fn place(
 fn key_by_name(name: &str) -> Option<KeyCode> {
     FULL_LAYOUT
         .iter()
+        .chain(COMPACT_LAYOUT)
         .flat_map(|row| row.items)
         .filter_map(|item| item.key)
         .map(|(code, _)| code)
@@ -567,10 +721,12 @@ impl KeyboardWidget {
             mode == HideMode::Collapse,
             &geo,
         );
-        anyhow::ensure!(!placed.is_empty(), "hidden_keys hides every key");
+        if placed.is_empty() {
+            size = place(options.preset.layout(), &[], false, &geo).1;
+        }
 
         // Crop (and collapse): move the shown keys to the corner and fit the box to them.
-        if mode != HideMode::Keep && !hidden.is_empty() {
+        if mode != HideMode::Keep && !hidden.is_empty() && !placed.is_empty() {
             let left = placed.iter().map(|p| p.at.0).fold(f32::MAX, f32::min);
             let top = placed.iter().map(|p| p.at.1).fold(f32::MAX, f32::min);
             let (mut right, mut bottom) = (0.0f32, 0.0f32);
@@ -590,7 +746,7 @@ impl KeyboardWidget {
                 )
             })?;
             for p in placed.iter_mut().filter(|p| p.code == code) {
-                p.at = ((p.at.0 + dx).max(0.0), (p.at.1 + dy).max(0.0));
+                p.at = (p.at.0 + dx, p.at.1 + dy);
                 let (w, h) = geo.size(p.item);
                 size = (
                     size.0.max(p.at.0 + w + geo.padding),
@@ -599,62 +755,136 @@ impl KeyboardWidget {
             }
         }
 
+        // A key moved past the left or top edge stretches the box that way; `inset` tells the scene
+        // to start the box that much earlier, so the other keys stay where they were.
+        let inset = placed.iter().fold((0.0f32, 0.0f32), |(x, y), p| {
+            (x.max(-p.at.0), y.max(-p.at.1))
+        });
+        for p in &mut placed {
+            p.at = (p.at.0 + inset.0, p.at.1 + inset.1);
+        }
+        size = (size.0 + inset.0, size.1 + inset.1);
+
+        let base = Rc::new(style.clone());
         let keys = placed
             .iter()
-            .filter_map(|p| build_key(font, style, &geo, p))
-            .collect();
-        let rest_glow = style.idle_glow > 0.0 && glow_spec(style).is_some();
-        let edge = style.depth > 0.0 && style.edge_color.visible();
+            .map(|p| {
+                let (own, label) = style.for_key(&format!("{:?}", p.code))?;
+                let own = own.map_or_else(|| base.clone(), Rc::new);
+                let label = label.unwrap_or_else(|| p.label.to_owned());
+                build_key(font, own, &geo, p, &label)
+                    .with_context(|| format!("key {:?} can't be drawn", p.code))
+            })
+            .collect::<anyhow::Result<Vec<_>>>()?;
+        let plate = (style.plate_color.visible() || style.plate_edge_color.visible())
+            .then(|| plate(&keys, &geo))
+            .flatten();
+        let rests = |k: &Key| {
+            let s = &k.style;
+            s.key_color.visible()
+                || s.key_color_2.visible()
+                || s.bevel > 0.0
+                || (s.depth > 0.0 && s.edge_color.visible())
+                || (s.idle_glow > 0.0 && glow_spec(s).is_some())
+        };
+        let rest = (plate.is_some() || keys.iter().any(rests)).then(StaticLayer::default);
         Ok(Self {
             keys,
             size,
+            inset,
             style: style.clone(),
+            plate,
             outlines: StaticLayer::default(),
-            rest: (style.key_color.visible() || edge || rest_glow).then(StaticLayer::default),
+            rest,
         })
     }
 }
 
-fn build_key(font: &Font, style: &KeyStyle, geo: &Geometry, p: &Placed) -> Option<Key> {
+/// The case: a rounded box a little larger than the keys.
+fn plate(keys: &[Key], geo: &Geometry) -> Option<Path> {
+    let edge = (geo.padding - 2.0).max(2.0);
+    let (mut l, mut t, mut r, mut b) = (f32::MAX, f32::MAX, 0.0f32, 0.0f32);
+    for key in keys {
+        let (x, y, w, h) = key.rect;
+        (l, t) = (l.min(x), t.min(y));
+        (r, b) = (r.max(x + w), b.max(y + h));
+    }
+    rounded_rect(
+        l - edge,
+        t - edge,
+        r - l + 2.0 * edge,
+        b - t + 2.0 * edge,
+        edge,
+    )
+}
+
+fn build_key(
+    font: &Font,
+    style: Rc<KeyStyle>,
+    geo: &Geometry,
+    p: &Placed,
+    label: &str,
+) -> Option<Key> {
     let (x, y) = p.at;
     let (w, h) = geo.size(p.item);
     let d = style.depth;
     let redraw = d > 0.0
+        || style.bevel > 0.0
         || style.pressed_label_color != style.label_color
         || style.pressed_outline_color != style.outline_color;
     Some(Key {
         code: p.code,
         rect: (x, y, w, h),
-        side: (d > 0.0)
-            .then(|| shape(style.shape, x, y + d, w, h - d, style.corner_radius))
-            .flatten(),
-        rest: look(font, style, geo, p, 0.0)?,
+        // Sculpted caps show their whole skirt around the top; flat 3D keys only the side below.
+        side: if style.bevel > 0.0 {
+            shape(&style, x, y, w, h, style.corner_radius)
+        } else {
+            (d > 0.0)
+                .then(|| shape(&style, x, y + d, w, h - d, style.corner_radius))
+                .flatten()
+        },
+        rest: look(font, &style, geo, p, label, 0.0)?,
         held: if redraw {
-            Some(look(font, style, geo, p, d)?)
+            Some(look(font, &style, geo, p, label, d)?)
         } else {
             None
         },
+        style,
         state: KeyState::Idle,
     })
 }
 
 /// The key's face, border, shine and label, `dy` lower than at rest.
-fn look(font: &Font, style: &KeyStyle, geo: &Geometry, p: &Placed, dy: f32) -> Option<Look> {
+fn look(
+    font: &Font,
+    style: &KeyStyle,
+    geo: &Geometry,
+    p: &Placed,
+    text: &str,
+    dy: f32,
+) -> Option<Look> {
     let (x, y) = (p.at.0, p.at.1 + dy);
     let (w, h) = geo.size(p.item);
     let h = h - style.depth;
-    let (b, r) = (geo.border, style.corner_radius);
+    // The top of a sculpted cap: narrower than the skirt, and nearer its far edge.
+    let v = style.bevel;
+    let (x, y, w, h) = (x + v, y + v * 0.4, w - 2.0 * v, h - 2.0 * v);
+    let (b, mut r) = (style.border_width, style.corner_radius);
+    if v > 0.0 {
+        r = r.min((w.min(h)) / 2.0);
+    }
     // The border belongs inside the box; tiny-skia strokes centered on the path.
     let half = b / 2.0;
     let border = match style.shape {
         _ if b <= 0.0 => None,
         KeyShape::Underline => Rect::from_xywh(x, y + h - b, w, b).map(PathBuilder::from_rect),
-        s => shape(s, x + half, y + half, w - b, h - b, (r - half).max(0.0)),
+        KeyShape::Bracket => brackets(x + half, y + half, w - b, h - b),
+        _ => shape(style, x + half, y + half, w - b, h - b, (r - half).max(0.0)),
     };
     let gloss = (style.gloss > 0.0)
         .then(|| {
             shape(
-                style.shape,
+                style,
                 x + b,
                 y + b,
                 w - 2.0 * b,
@@ -663,45 +893,97 @@ fn look(font: &Font, style: &KeyStyle, geo: &Geometry, p: &Placed, dy: f32) -> O
             )
         })
         .flatten();
-    let px = p.item.font * geo.font_scale;
-    let label = match style.label_position {
-        LabelPosition::Center => font.text_path(
-            p.label,
-            px,
-            x + b,
-            y + b,
-            w - 2.0 * b,
-            geo.line(p.item).min(h - 2.0 * b),
-        ),
-        LabelPosition::Corner => {
-            let inset = b + 4.0 * geo.k;
-            let room = w - 2.0 * inset;
-            let px = px * 0.8;
-            let width = font.width(p.label, px);
-            let px = if width > room && width > 0.0 {
-                px * room / width
-            } else {
-                px
-            };
-            font.line_path(p.label, px, x + inset, y + inset + font.metrics(px).0)
+    let px = p.item.font * style.font_size / FONT_PX;
+    let lines: Vec<&str> = text.split('\n').filter(|l| !l.is_empty()).collect();
+    let count = lines.len().max(1) as f32;
+    let px = if count > 1.0 { px * 0.82 } else { px };
+    let room_h = geo.line(p.item).min(h - 2.0 * b);
+    let mut joined = PathBuilder::new();
+    for (i, text) in lines.iter().enumerate() {
+        let line = match style.label_position {
+            LabelPosition::Center => {
+                let slot = room_h / count;
+                font.text_path(text, px, x + b, y + b + slot * i as f32, w - 2.0 * b, slot)
+            }
+            LabelPosition::Corner => {
+                let inset = b + 4.0 * geo.k;
+                let room = w - 2.0 * inset;
+                let px = px * 0.8;
+                let width = font.width(text, px);
+                let px = if width > room && width > 0.0 {
+                    px * room / width
+                } else {
+                    px
+                };
+                let below = i as f32 * px * 1.15;
+                font.line_path(text, px, x + inset, y + inset + font.metrics(px).0 + below)
+            }
+        };
+        if let Some(line) = line {
+            joined.push_path(&line);
         }
-    };
+    }
+    let label = joined.finish();
     Some(Look {
-        face: shape(style.shape, x, y, w, h, r)?,
+        face: shape(style, x, y, w, h, r)?,
         border,
         gloss,
         label,
     })
 }
 
-fn shape(shape: KeyShape, x: f32, y: f32, w: f32, h: f32, r: f32) -> Option<Path> {
-    match shape {
-        KeyShape::Rounded | KeyShape::Underline => rounded_rect(x, y, w, h, r),
+fn shape(style: &KeyStyle, x: f32, y: f32, w: f32, h: f32, r: f32) -> Option<Path> {
+    match style.shape {
+        KeyShape::Custom if style.points.len() >= 3 => {
+            let points: Vec<(f32, f32)> = style
+                .points
+                .iter()
+                .map(|p| (x + p[0] / 100.0 * w, y + p[1] / 100.0 * h))
+                .collect();
+            rounded_polygon(&points, r)
+        }
+        KeyShape::Custom => rounded_rect(x, y, w, h, r),
+        KeyShape::Rounded | KeyShape::Underline | KeyShape::Bracket => rounded_rect(x, y, w, h, r),
+        KeyShape::Hexagon => {
+            // One slope for every key, whatever its width, so the columns of points line up.
+            let c = (h * 0.25).min(w / 3.0);
+            rounded_polygon(
+                &[
+                    (x + c, y),
+                    (x + w - c, y),
+                    (x + w, y + h / 2.0),
+                    (x + w - c, y + h),
+                    (x + c, y + h),
+                    (x, y + h / 2.0),
+                ],
+                r,
+            )
+        }
+        KeyShape::Slant => {
+            let c = (h * 0.18).min(w / 4.0);
+            polygon(&[(x + c, y), (x + w, y), (x + w - c, y + h), (x, y + h)])
+        }
+        KeyShape::Pixel => {
+            let s = r.max(1.0).min(w / 4.0).min(h / 4.0);
+            polygon(&[
+                (x + s, y),
+                (x + w - s, y),
+                (x + w - s, y + s),
+                (x + w, y + s),
+                (x + w, y + h - s),
+                (x + w - s, y + h - s),
+                (x + w - s, y + h),
+                (x + s, y + h),
+                (x + s, y + h - s),
+                (x, y + h - s),
+                (x, y + s),
+                (x + s, y + s),
+            ])
+        }
         KeyShape::Chamfer => {
             let c = r.min(w / 2.0).min(h / 2.0);
-            let mut pb = PathBuilder::new();
-            pb.move_to(x + c, y);
-            for (px, py) in [
+            polygon(&[
+                (x + c, y),
                 (x + w - c, y),
                 (x + w, y + c),
                 (x + w, y + h - c),
@@ -709,13 +991,141 @@ fn shape(shape: KeyShape, x: f32, y: f32, w: f32, h: f32, r: f32) -> Option<Path
                 (x + c, y + h),
                 (x, y + h - c),
                 (x, y + c),
-            ] {
-                pb.line_to(px, py);
-            }
-            pb.close();
-            pb.finish()
+            ])
         }
     }
+}
+
+fn polygon(points: &[(f32, f32)]) -> Option<Path> {
+    let mut pb = PathBuilder::new();
+    for (i, &(x, y)) in points.iter().enumerate() {
+        if i == 0 {
+            pb.move_to(x, y);
+        } else {
+            pb.line_to(x, y);
+        }
+    }
+    pb.close();
+    pb.finish()
+}
+
+/// A face color, shaded down to `bottom` when that one is visible.
+fn face_paint(
+    top: Rgba,
+    bottom: Rgba,
+    (x, y, w, h): (f32, f32, f32, f32),
+    fade: f32,
+) -> Paint<'static> {
+    let mut fill = paint(top.color(fade));
+    if bottom.visible()
+        && let Some(gradient) = LinearGradient::new(
+            Point::from_xy(x + w / 2.0, y),
+            Point::from_xy(x + w / 2.0, y + h),
+            vec![
+                GradientStop::new(0.0, top.color(fade)),
+                GradientStop::new(1.0, bottom.color(fade)),
+            ],
+            SpreadMode::Pad,
+            Transform::identity(),
+        )
+    {
+        fill.shader = gradient;
+    }
+    fill
+}
+
+/// A closed polygon with every corner rounded by up to `r`.
+fn rounded_polygon(points: &[(f32, f32)], r: f32) -> Option<Path> {
+    let n = points.len();
+    if n < 3 || r <= 0.0 {
+        return polygon(points);
+    }
+    // The point `r` away from `at` toward `to`, never past the middle of the side.
+    let toward = |at: (f32, f32), to: (f32, f32)| {
+        let (dx, dy) = (to.0 - at.0, to.1 - at.1);
+        let t = (r / dx.hypot(dy).max(f32::EPSILON)).min(0.5);
+        (at.0 + dx * t, at.1 + dy * t)
+    };
+    let mut pb = PathBuilder::new();
+    for i in 0..n {
+        let (prev, at, next) = (points[(i + n - 1) % n], points[i], points[(i + 1) % n]);
+        let (a, b) = (toward(at, prev), toward(at, next));
+        if i == 0 {
+            pb.move_to(a.0, a.1);
+        } else {
+            pb.line_to(a.0, a.1);
+        }
+        pb.quad_to(at.0, at.1, b.0, b.1);
+    }
+    pb.close();
+    pb.finish()
+}
+
+/// Glow in the shape of the key, for shapes a rounded box doesn't cover. Physical px.
+fn shape_glow(style: &KeyStyle, w: f32, h: f32, spec: GlowSpec, scale: f32) -> Sprite {
+    let pad = (spec.blur * scale * 1.5).ceil();
+    let spread = spec.spread * scale;
+    let origin = pad + spread;
+    let (w, h) = (w * scale, h * scale);
+    let size = |v: f32| (v + 2.0 * origin).ceil().max(1.0) as u32;
+    let mut mask = Pixmap::new(size(w), size(h)).expect("glow sprite size");
+    if let Some(path) = shape(style, origin, origin, w, h, style.corner_radius * scale) {
+        let white = paint(Color::WHITE);
+        let ts = Transform::identity();
+        mask.fill_path(&path, &white, FillRule::Winding, ts, None);
+        let grow = Stroke {
+            width: 2.0 * spread,
+            ..Default::default()
+        };
+        mask.stroke_path(&path, &white, &grow, ts, None);
+    }
+    blur_into_color(&mut mask, spec.blur * scale / 2.0, spec.rgb);
+    Sprite {
+        pixmap: mask,
+        offset: (-origin as i32, -origin as i32),
+    }
+}
+
+/// Draws a key's glow following its shape.
+#[allow(clippy::too_many_arguments)]
+fn draw_glow(
+    cache: &mut GlowCache,
+    layer: &mut Pixmap,
+    style: &KeyStyle,
+    (x, y, w, h): (f32, f32, f32, f32),
+    spec: GlowSpec,
+    scale: f32,
+) {
+    if matches!(
+        style.shape,
+        KeyShape::Rounded | KeyShape::Underline | KeyShape::Bracket
+    ) {
+        cache.draw(layer, x, y, w, h, style.corner_radius, spec, scale);
+        return;
+    }
+    let key = format!(
+        "key {:?} {:?} {w}x{h} {} {} {:?}",
+        style.shape, style.points, style.corner_radius, spec.blur, spec.rgb
+    );
+    let sprite = cache.sprite(&key, scale, || shape_glow(style, w, h, spec, scale));
+    GlowCache::blit(layer, sprite, x * scale, y * scale, spec.opacity);
+}
+
+/// Four open corners of the box.
+fn brackets(x: f32, y: f32, w: f32, h: f32) -> Option<Path> {
+    let l = (w.min(h) * 0.28).max(1.0);
+    let mut pb = PathBuilder::new();
+    for (cx, cy, dx, dy) in [
+        (x, y, l, l),
+        (x + w, y, -l, l),
+        (x + w, y + h, -l, -l),
+        (x, y + h, l, -l),
+    ] {
+        pb.move_to(cx, cy + dy);
+        pb.line_to(cx, cy);
+        pb.line_to(cx + dx, cy);
+    }
+    pb.finish()
 }
 
 fn glow_spec(style: &KeyStyle) -> Option<GlowSpec> {
@@ -780,6 +1190,10 @@ impl Widget for KeyboardWidget {
         self.size
     }
 
+    fn inset(&self) -> (f32, f32) {
+        self.inset
+    }
+
     fn parts(&self) -> Vec<(String, [f32; 4])> {
         let rect = |k: &Key| [k.rect.0, k.rect.1, k.rect.2, k.rect.3];
         self.keys
@@ -791,6 +1205,11 @@ impl Widget for KeyboardWidget {
     fn on_input(&mut self, event: &InputEvent, now: Instant) -> bool {
         let InputEvent::Key { key, pressed } = *event else {
             return false;
+        };
+        // Turning a volume knob arrives as volume keys: they light the knob.
+        let key = match key {
+            KeyCode::AudioVolumeUp | KeyCode::AudioVolumeDown => KeyCode::AudioVolumeMute,
+            key => key,
         };
         let Some(k) = self.keys.iter_mut().find(|k| k.code == key) else {
             return false;
@@ -818,33 +1237,41 @@ impl Widget for KeyboardWidget {
     fn draw(&self, canvas: &mut Canvas, origin: (f32, f32), now: Instant) {
         let s = canvas.scale;
         let ts = Transform::from_row(s, 0.0, 0.0, s, origin.0 * s, origin.1 * s);
-        let style = &self.style;
-        let glow = glow_spec(style);
-        let r = style.corner_radius;
-        let face_h = |key: &Key| key.rect.3 - style.depth;
+        let face_h = |key: &Key| key.rect.3 - key.style.depth;
 
         if let Some(rest) = &self.rest {
             let (layer, cache) = canvas.highlight_and_glow();
             rest.blit(layer, self.size, origin, s, |layer, ts| {
-                if let Some(spec) = glow.filter(|_| style.idle_glow > 0.0) {
-                    let spec = GlowSpec {
-                        opacity: spec.opacity * style.idle_glow,
-                        ..spec
+                if let Some(plate) = &self.plate {
+                    let fill = paint(self.style.plate_color.color(1.0));
+                    layer.fill_path(plate, &fill, FillRule::Winding, ts, None);
+                    let rim = Stroke {
+                        width: 3.0,
+                        ..Default::default()
                     };
-                    let (dx, dy) = (ts.tx / s, ts.ty / s);
-                    for key in &self.keys {
+                    let edge = paint(self.style.plate_edge_color.color(1.0));
+                    layer.stroke_path(plate, &edge, &rim, ts, None);
+                }
+                let (dx, dy) = (ts.tx / s, ts.ty / s);
+                for key in &self.keys {
+                    let style = &key.style;
+                    if let Some(spec) = glow_spec(style).filter(|_| style.idle_glow > 0.0) {
+                        let spec = GlowSpec {
+                            opacity: spec.opacity * style.idle_glow,
+                            ..spec
+                        };
                         let (x, y, w, _) = key.rect;
-                        cache.draw(layer, x + dx, y + dy, w, face_h(key), r, spec, s);
+                        let at = (x + dx, y + dy, w, face_h(key));
+                        draw_glow(cache, layer, style, at, spec, s);
                     }
                 }
-                let (edge, face) = (
-                    paint(style.edge_color.color(1.0)),
-                    paint(style.key_color.color(1.0)),
-                );
                 for key in &self.keys {
+                    let style = &key.style;
                     if let Some(side) = &key.side {
+                        let edge = paint(style.edge_color.color(1.0));
                         layer.fill_path(side, &edge, FillRule::Winding, ts, None);
                     }
+                    let face = face_paint(style.key_color, style.key_color_2, key.rect, 1.0);
                     layer.fill_path(&key.rest.face, &face, FillRule::Winding, ts, None);
                 }
             });
@@ -852,6 +1279,8 @@ impl Widget for KeyboardWidget {
 
         // Pressed faces and glows next, then the cached outlines on top.
         for key in &self.keys {
+            let style = &key.style;
+            let glow = glow_spec(style);
             let background = match key.state {
                 KeyState::Idle => None,
                 KeyState::Held => {
@@ -859,40 +1288,37 @@ impl Widget for KeyboardWidget {
                         let (x, y, w, _) = key.rect;
                         let dy = if key.held.is_some() { style.depth } else { 0.0 };
                         let (layer, cache) = canvas.highlight_and_glow();
-                        cache.draw(
+                        draw_glow(
+                            cache,
                             layer,
-                            origin.0 + x,
-                            origin.1 + y + dy,
-                            w,
-                            face_h(key),
-                            r,
+                            style,
+                            (origin.0 + x, origin.1 + y + dy, w, face_h(key)),
                             spec,
                             s,
                         );
                     }
-                    key.held.is_none().then(|| style.pressed_color.color(1.0))
+                    key.held.is_none().then(|| {
+                        face_paint(style.pressed_color, style.pressed_color_2, key.rect, 1.0)
+                    })
                 }
                 KeyState::Released(t) => {
                     let progress =
                         now.saturating_duration_since(t).as_secs_f32() / RELEASE_FADE.as_secs_f32();
-                    (progress < 1.0).then(|| style.released_color.color(1.0 - ease_out(progress)))
+                    (progress < 1.0)
+                        .then(|| paint(style.released_color.color(1.0 - ease_out(progress))))
                 }
             };
-            if let Some(color) = background {
-                canvas.highlight().fill_path(
-                    &key.rest.face,
-                    &paint(color),
-                    FillRule::Winding,
-                    ts,
-                    None,
-                );
+            if let Some(fill) = background {
+                canvas
+                    .highlight()
+                    .fill_path(&key.rest.face, &fill, FillRule::Winding, ts, None);
             }
         }
 
         self.outlines
             .blit(canvas.pixmap, self.size, origin, s, |layer, ts| {
                 for key in &self.keys {
-                    draw_lines(layer, style, &key.rest, ts, s, false);
+                    draw_lines(layer, &key.style, &key.rest, ts, s, false);
                 }
             });
 
@@ -901,37 +1327,42 @@ impl Widget for KeyboardWidget {
             let (KeyState::Held, Some(held)) = (key.state, &key.held) else {
                 continue;
             };
-            let (x, y, w, h) = key.rect;
-            let (left, top) = (((origin.0 + x) * s).floor(), ((origin.1 + y) * s).floor());
-            let (right, bottom) = (
-                ((origin.0 + x + w) * s).ceil(),
-                ((origin.1 + y + h) * s).ceil(),
-            );
-            if let Some(area) = Rect::from_ltrb(left, top, right, bottom) {
-                let clear = Paint {
-                    blend_mode: BlendMode::Clear,
-                    ..Paint::default()
-                };
+            let style = &key.style;
+            let glow = glow_spec(style);
+            // Only the key's own shape: wiping its box would cut a square hole in the glow around it.
+            let clear = Paint {
+                blend_mode: BlendMode::Clear,
+                anti_alias: true,
+                ..Paint::default()
+            };
+            for path in key.side.iter().chain([&key.rest.face]) {
                 if let Some(layer) = canvas.highlight.as_deref_mut() {
-                    layer.fill_rect(area, &clear, Transform::identity(), None);
+                    layer.fill_path(path, &clear, FillRule::Winding, ts, None);
                 }
                 canvas
                     .pixmap
-                    .fill_rect(area, &clear, Transform::identity(), None);
+                    .fill_path(path, &clear, FillRule::Winding, ts, None);
             }
+            let (x, y, w, _) = key.rect;
             if let Some(spec) = glow {
                 let (layer, cache) = canvas.highlight_and_glow();
                 let dy = style.depth;
-                cache.draw(
+                draw_glow(
+                    cache,
                     layer,
-                    origin.0 + x,
-                    origin.1 + y + dy,
-                    w,
-                    face_h(key),
-                    r,
+                    style,
+                    (origin.0 + x, origin.1 + y + dy, w, face_h(key)),
                     spec,
                     s,
                 );
+            }
+            if style.bevel > 0.0
+                && let Some(side) = &key.side
+            {
+                let edge = paint(style.edge_color.color(1.0));
+                canvas
+                    .highlight()
+                    .fill_path(side, &edge, FillRule::Winding, ts, None);
             }
             let face = paint(style.pressed_color.color(1.0));
             canvas
@@ -1156,7 +1587,8 @@ mod tests {
             hidden_keys: everything,
             ..Default::default()
         };
-        assert!(KeyboardWidget::new(&font(), &KeyStyle::default(), none_left).is_err());
+        let empty = KeyboardWidget::new(&font(), &KeyStyle::default(), none_left).unwrap();
+        assert!(empty.keys.is_empty() && empty.size.0 > 0.0 && empty.size.1 > 0.0);
     }
 
     #[test]

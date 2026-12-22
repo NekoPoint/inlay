@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300">
+<path id="Mouse5" fill="#808080" stroke="#fff" stroke-width="2" d="M 14 130 L 24 124 V 154 L 14 148 Z"/>
+<path id="Mouse4" fill="#808080" stroke="#fff" stroke-width="2" d="M 14 164 L 24 158 V 188 L 14 182 Z"/>
+<path id="Mouse1" fill="#808080" stroke="#fff" stroke-width="2" d="M 92 18 L 58 22 L 34 56 L 32 112 L 84 112 L 92 98 Z"/>
+<path id="Mouse2" fill="#808080" stroke="#fff" stroke-width="2" d="M 108 18 L 142 22 L 166 56 L 168 112 L 116 112 L 108 98 Z"/>
+<path fill="none" stroke="#fff" stroke-width="2" d="M 32 124 V 224 L 62 272 H 80 M 120 272 H 138 L 168 224 V 124"/>
+<path id="Mouse3" fill="#808080" stroke="#fff" stroke-width="2" d="M 100 32 L 106 40 V 80 L 100 88 L 94 80 V 40 Z"/>
+<g id="Accent"><path fill="none" stroke="#fff" stroke-width="2" d="M 46 136 V 214 L 56 230 M 154 136 V 214 L 144 230 M 90 272 H 110 M 100 196 L 122 220 L 100 244 L 78 220 Z M 100 210 V 230 M 90 220 H 110"/></g>
+<g id="MouseScrollUp"><path fill="none" stroke="#fff" stroke-width="2.2" d="M 95.5 55 L 100 50.5 L 104.5 55"/></g>
+<g id="MouseScrollDown"><path fill="none" stroke="#fff" stroke-width="2.2" d="M 95.5 63 L 100 67.5 L 104.5 63"/></g>
+</svg>

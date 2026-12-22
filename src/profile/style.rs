@@ -2,6 +2,7 @@
 //! in the widget's table, with any of the preset's options overridden next to it.
 
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 
 use anyhow::{Context, Result, ensure};
 use serde::de::DeserializeOwned;
@@ -138,6 +139,16 @@ pub enum KeyShape {
     Chamfer,
     /// No box: a bar under the label, Border width thick.
     Underline,
+    /// Six sides, pointed left and right.
+    Hexagon,
+    /// Leaning parallelogram.
+    Slant,
+    /// Stepped pixel corners; Corner radius is the step.
+    Pixel,
+    /// Border only at the corners, like a targeting frame.
+    Bracket,
+    /// The outline in `points`: drawn by hand in the style editor or a CSS polygon.
+    Custom,
 }
 
 #[derive(
@@ -155,14 +166,26 @@ pub enum LabelPosition {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct KeyStyle {
+    /// Keys that differ from the rest, by name (`KeyW`): any of the key options, and `label`.
+    #[schemars(skip)]
+    pub keys: BTreeMap<String, toml::Table>,
     pub shape: KeyShape,
+    /// Corners of the custom shape, in percent of the key.
+    #[schemars(skip)]
+    pub points: Vec<[f32; 2]>,
     /// Key face at rest. Uses Highlight opacity.
     pub key_color: Rgba,
+    /// Bottom color of a gradient face; transparent = one color.
+    #[schemars(title = "Key bottom")]
+    pub key_color_2: Rgba,
     /// Border, or the bar of underline keys.
     pub outline_color: Rgba,
     pub label_color: Rgba,
     /// Key face while held.
     pub pressed_color: Rgba,
+    /// Bottom color of a gradient while held; transparent = one color.
+    #[schemars(title = "Pressed bottom")]
+    pub pressed_color_2: Rgba,
     /// Border while held.
     #[schemars(title = "Pressed outline")]
     pub pressed_outline_color: Rgba,
@@ -202,6 +225,66 @@ pub struct KeyStyle {
     pub font_size: f32,
     pub bold: bool,
     pub label_position: LabelPosition,
+    /// Width of the skirt around the top of a sculpted keycap, 0 = flat.
+    #[schemars(range(min = 0.0, max = 10.0))]
+    pub bevel: f32,
+    /// The case drawn behind the keys.
+    pub plate_color: Rgba,
+    /// Rim of the case.
+    pub plate_edge_color: Rgba,
+}
+
+/// Options a single key can have of its own; the rest are shared by the whole keyboard.
+pub const PER_KEY: [&str; 20] = [
+    "shape",
+    "key_color",
+    "key_color_2",
+    "outline_color",
+    "label_color",
+    "pressed_color",
+    "pressed_color_2",
+    "pressed_outline_color",
+    "pressed_label_color",
+    "released_color",
+    "glow_color",
+    "glow_size",
+    "idle_glow",
+    "edge_color",
+    "bevel",
+    "border_width",
+    "corner_radius",
+    "font_size",
+    "bold",
+    "label_position",
+];
+
+impl KeyStyle {
+    /// This key's own style, if it has one, and its own label.
+    pub fn for_key(&self, name: &str) -> Result<(Option<KeyStyle>, Option<String>)> {
+        let Some(own) = self.keys.get(name) else {
+            return Ok((None, None));
+        };
+        let mut own = own.clone();
+        let label = match own.remove("label") {
+            Some(v) => Some(v.try_into::<String>().context("label")?),
+            None => None,
+        };
+        if own.is_empty() {
+            return Ok((None, label));
+        }
+        let mut table = toml::Table::try_from(self).expect("style serializes");
+        table.insert("keys".into(), toml::Table::new().into());
+        for (option, value) in own {
+            ensure!(
+                PER_KEY.contains(&option.as_str()),
+                "key {name}: {option:?} can't be set for one key"
+            );
+            table.insert(option, value);
+        }
+        let look: KeyStyle = table.try_into().with_context(|| format!("key {name}"))?;
+        check_keys(&look).with_context(|| format!("key {name}"))?;
+        Ok((Some(look), label))
+    }
 }
 
 impl Default for KeyStyle {
@@ -210,10 +293,32 @@ impl Default for KeyStyle {
     }
 }
 
+/// One mouse button's own options.
+#[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct ButtonLook {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub body_color: Option<Rgba>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub outline_color: Option<Rgba>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pressed_color: Option<Rgba>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub released_color: Option<Rgba>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub glow: Option<f32>,
+}
+
 /// How the mouse looks: the preset's drawing, recolored.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct MouseLook {
+    /// Buttons that differ from the rest, by `Mouse1`..`Mouse5`.
+    #[schemars(skip)]
+    pub buttons: BTreeMap<String, ButtonLook>,
+    /// SVG of your own drawing, empty = the preset's.
+    #[schemars(skip)]
+    pub svg: String,
     /// Lines of the drawing.
     pub outline_color: Rgba,
     /// Filled parts of the drawing at rest.
@@ -284,6 +389,15 @@ presets!(KeyboardStyle, KeyStyle, check_keys, {
     Flat = "Flat": "Square paper tiles that invert when pressed.",
     Glass = "Glass": "See-through glossy keys with a cool glow.",
     Gaming = "Gaming": "Cut corners, corner labels and a red 3D press.",
+    Typewriter = "Typewriter": "Round cream keys with brass rims.",
+    Hive = "Hive": "Honeycomb keys that glow amber.",
+    Slant = "Racing": "Leaning keys with an orange rush.",
+    Pixel = "Pixel": "8-bit keys with stepped corners.",
+    Hud = "HUD": "Corner brackets, like a targeting display.",
+    Candy = "Candy": "Plump pastel pills that sink deep.",
+    Retro = "Retro": "Tall beige keycaps from an old computer.",
+    Terminal = "Terminal": "Green text on dark blocks.",
+    Tangerine = "Tangerine": "White, charcoal and orange sculpted keycaps in a silver case.",
 });
 
 presets!(MouseStyle, MouseLook, check_mouse, {
@@ -293,6 +407,12 @@ presets!(MouseStyle, MouseLook, check_mouse, {
     Solid = "Solid": "Filled grey shell with clear gaps between buttons.",
     Cyber = "Cyber": "Angular shell with neon accent lines.",
     Gaming = "Modern Gaming": "Ergonomic shell with RGB strips and big side buttons.",
+    Pixel = "Pixel": "An 8-bit mouse built from blocks.",
+    Hud = "HUD": "Thin targeting wireframe with a crosshair.",
+    Pebble = "Pebble": "A flat graphite travel mouse, smooth as a river stone.",
+    // Its id in builds before the rename.
+    #[serde(alias = "m3s")]
+    Ultralight = "Ultralight": "Black ultralight gaming mouse with green wheel and side buttons.",
 });
 
 fn check_keys(s: &KeyStyle) -> Result<()> {
@@ -306,8 +426,14 @@ fn check_keys(s: &KeyStyle) -> Result<()> {
         ("border_width", s.border_width, 0.0, 8.0),
         ("corner_radius", s.corner_radius, 0.0, 50.0),
         ("font_size", s.font_size, 6.0, 40.0),
+        ("bevel", s.bevel, 0.0, 10.0),
     ] {
         in_range(name, value, min, max)?;
+    }
+    ensure!(s.points.len() <= 64, "a shape takes at most 64 points");
+    for p in &s.points {
+        in_range("points", p[0], 0.0, 100.0)?;
+        in_range("points", p[1], 0.0, 100.0)?;
     }
     ensure!(
         s.depth < s.key_size / 2.0,
@@ -317,6 +443,14 @@ fn check_keys(s: &KeyStyle) -> Result<()> {
 }
 
 fn check_mouse(s: &MouseLook) -> Result<()> {
+    ensure!(s.svg.len() <= 256 * 1024, "the drawing is over 256 KB");
+    for (name, button) in &s.buttons {
+        ensure!(
+            ["Mouse1", "Mouse2", "Mouse3", "Mouse4", "Mouse5"].contains(&name.as_str()),
+            "unknown mouse button {name:?} (Mouse1 to Mouse5)"
+        );
+        in_range("glow", button.glow.unwrap_or(0.0), 0.0, 1.0)?;
+    }
     in_range("glow", s.glow, 0.0, 1.0)
 }
 
@@ -336,8 +470,24 @@ pub fn take<P: Preset>(options: &mut toml::Table) -> Result<(P, P::Look)> {
     };
     let mut table = toml::Table::try_from(preset.look()).expect("style serializes");
     for (key, value) in table.iter_mut() {
-        if let Some(v) = options.remove(key) {
-            *value = v;
+        let Some(v) = options.remove(key) else {
+            continue;
+        };
+        // Single keys and buttons add to the preset's, option by option.
+        match (key.as_str(), &mut *value, v) {
+            ("keys" | "buttons", toml::Value::Table(preset), toml::Value::Table(own)) => {
+                for (name, own) in own {
+                    match (preset.get_mut(&name), own) {
+                        (Some(toml::Value::Table(base)), toml::Value::Table(own)) => {
+                            base.extend(own)
+                        }
+                        (_, own) => {
+                            preset.insert(name, own);
+                        }
+                    }
+                }
+            }
+            (_, value, v) => *value = v,
         }
     }
     let look: P::Look = table.try_into()?;
@@ -349,10 +499,13 @@ impl KeyboardStyle {
     fn build(self) -> KeyStyle {
         let classic = KeyStyle {
             shape: KeyShape::Rounded,
+            points: Vec::new(),
             key_color: Rgba([0, 0, 0, 0]),
+            key_color_2: Rgba([0, 0, 0, 0]),
             outline_color: Rgba::rgb(255, 255, 255),
             label_color: Rgba::rgb(255, 255, 255),
             pressed_color: Rgba::rgb(0x2D, 0xA0, 0x26),
+            pressed_color_2: Rgba([0, 0, 0, 0]),
             pressed_outline_color: Rgba::rgb(255, 255, 255),
             pressed_label_color: Rgba::rgb(255, 255, 255),
             released_color: Rgba::rgb(0x96, 0xCF, 0x13),
@@ -370,6 +523,10 @@ impl KeyboardStyle {
             font_size: 20.0,
             bold: false,
             label_position: LabelPosition::Center,
+            keys: BTreeMap::new(),
+            bevel: 0.0,
+            plate_color: Rgba([0, 0, 0, 0]),
+            plate_edge_color: Rgba([0, 0, 0, 0]),
         };
         let none = Rgba([0, 0, 0, 0]);
         match self {
@@ -485,13 +642,247 @@ impl KeyboardStyle {
                 label_position: LabelPosition::Corner,
                 ..classic
             },
+            Self::Typewriter => KeyStyle {
+                key_color: Rgba::rgb(238, 230, 208),
+                outline_color: Rgba::rgb(186, 146, 76),
+                label_color: Rgba::rgb(48, 38, 30),
+                pressed_color: Rgba::rgb(150, 44, 36),
+                pressed_outline_color: Rgba::rgb(230, 196, 120),
+                pressed_label_color: Rgba::rgb(250, 242, 224),
+                released_color: Rgba([150, 44, 36, 120]),
+                glow_color: none,
+                glow_size: 0.0,
+                depth: 5.0,
+                edge_color: Rgba::rgb(74, 54, 30),
+                key_size: 46.0,
+                key_gap: 6.0,
+                border_width: 3.0,
+                corner_radius: 50.0,
+                font: FontChoice::Georgia,
+                font_size: 17.0,
+                ..classic
+            },
+            Self::Hive => KeyStyle {
+                shape: KeyShape::Hexagon,
+                key_color: Rgba([34, 24, 6, 215]),
+                outline_color: Rgba::rgb(255, 184, 28),
+                label_color: Rgba::rgb(255, 214, 120),
+                pressed_color: Rgba::rgb(255, 184, 28),
+                pressed_outline_color: Rgba::rgb(255, 236, 170),
+                pressed_label_color: Rgba::rgb(34, 24, 6),
+                released_color: Rgba([255, 184, 28, 130]),
+                glow_color: Rgba::rgb(255, 170, 0),
+                glow_size: 9.0,
+                key_size: 48.0,
+                key_gap: 3.0,
+                corner_radius: 5.0,
+                font: FontChoice::Trebuchet,
+                font_size: 16.0,
+                bold: true,
+                ..classic
+            },
+            Self::Slant => KeyStyle {
+                shape: KeyShape::Slant,
+                key_color: Rgba([24, 26, 32, 225]),
+                outline_color: none,
+                label_color: Rgba::rgb(255, 255, 255),
+                pressed_color: Rgba::rgb(255, 106, 0),
+                pressed_outline_color: none,
+                pressed_label_color: Rgba::rgb(20, 10, 0),
+                released_color: Rgba([255, 106, 0, 140]),
+                glow_color: Rgba::rgb(255, 106, 0),
+                glow_size: 10.0,
+                depth: 3.0,
+                edge_color: Rgba::rgb(255, 106, 0),
+                border_width: 0.0,
+                font: FontChoice::Bahnschrift,
+                font_size: 19.0,
+                bold: true,
+                ..classic
+            },
+            Self::Pixel => KeyStyle {
+                shape: KeyShape::Pixel,
+                key_color: Rgba::rgb(40, 32, 68),
+                outline_color: Rgba::rgb(130, 236, 120),
+                label_color: Rgba::rgb(230, 255, 220),
+                pressed_color: Rgba::rgb(130, 236, 120),
+                pressed_outline_color: Rgba::rgb(255, 255, 255),
+                pressed_label_color: Rgba::rgb(20, 16, 40),
+                released_color: Rgba([130, 236, 120, 130]),
+                glow_color: none,
+                glow_size: 0.0,
+                depth: 5.0,
+                edge_color: Rgba::rgb(14, 10, 30),
+                border_width: 3.0,
+                corner_radius: 5.0,
+                font: FontChoice::Consolas,
+                font_size: 18.0,
+                bold: true,
+                ..classic
+            },
+            Self::Hud => KeyStyle {
+                shape: KeyShape::Bracket,
+                key_color: Rgba([0, 30, 40, 90]),
+                outline_color: Rgba::rgb(80, 230, 255),
+                label_color: Rgba::rgb(200, 248, 255),
+                pressed_color: Rgba([80, 230, 255, 110]),
+                pressed_outline_color: Rgba::rgb(255, 255, 255),
+                released_color: Rgba([80, 230, 255, 60]),
+                glow_color: Rgba::rgb(80, 230, 255),
+                glow_size: 7.0,
+                corner_radius: 3.0,
+                font: FontChoice::Consolas,
+                font_size: 17.0,
+                ..classic
+            },
+            Self::Candy => KeyStyle {
+                key_color: Rgba::rgb(255, 176, 206),
+                outline_color: Rgba::rgb(255, 255, 255),
+                label_color: Rgba::rgb(120, 36, 90),
+                pressed_color: Rgba::rgb(150, 224, 214),
+                pressed_outline_color: Rgba::rgb(255, 255, 255),
+                pressed_label_color: Rgba::rgb(20, 90, 96),
+                released_color: Rgba([150, 224, 214, 160]),
+                glow_color: none,
+                glow_size: 0.0,
+                depth: 7.0,
+                edge_color: Rgba::rgb(206, 92, 150),
+                gloss: 0.45,
+                key_size: 48.0,
+                key_gap: 6.0,
+                corner_radius: 20.0,
+                font: FontChoice::Trebuchet,
+                font_size: 18.0,
+                bold: true,
+                ..classic
+            },
+            Self::Retro => KeyStyle {
+                key_color: Rgba::rgb(214, 205, 180),
+                outline_color: Rgba::rgb(160, 150, 126),
+                label_color: Rgba::rgb(60, 58, 52),
+                pressed_color: Rgba::rgb(176, 168, 146),
+                pressed_outline_color: Rgba::rgb(120, 112, 94),
+                pressed_label_color: Rgba::rgb(20, 20, 18),
+                released_color: Rgba([120, 112, 94, 110]),
+                glow_color: none,
+                glow_size: 0.0,
+                depth: 9.0,
+                edge_color: Rgba::rgb(128, 118, 96),
+                key_size: 50.0,
+                key_gap: 3.0,
+                border_width: 1.0,
+                corner_radius: 4.0,
+                font: FontChoice::Verdana,
+                font_size: 15.0,
+                label_position: LabelPosition::Corner,
+                ..classic
+            },
+            Self::Terminal => KeyStyle {
+                key_color: Rgba([2, 14, 4, 225]),
+                outline_color: none,
+                label_color: Rgba::rgb(70, 255, 110),
+                pressed_color: Rgba::rgb(70, 255, 110),
+                pressed_outline_color: none,
+                pressed_label_color: Rgba::rgb(0, 20, 4),
+                released_color: Rgba([70, 255, 110, 90]),
+                glow_color: Rgba::rgb(40, 220, 80),
+                glow_size: 6.0,
+                key_size: 40.0,
+                key_gap: 2.0,
+                border_width: 0.0,
+                corner_radius: 0.0,
+                font: FontChoice::Consolas,
+                font_size: 16.0,
+                label_position: LabelPosition::Corner,
+                ..classic
+            },
+            Self::Tangerine => KeyStyle {
+                key_color: Rgba::rgb(218, 220, 224),
+                key_color_2: Rgba::rgb(236, 237, 240),
+                outline_color: none,
+                label_color: Rgba::rgb(92, 96, 112),
+                pressed_color: Rgba::rgb(198, 98, 56),
+                pressed_outline_color: none,
+                pressed_label_color: Rgba::rgb(255, 255, 255),
+                released_color: Rgba([198, 98, 56, 150]),
+                glow_color: Rgba([214, 108, 62, 200]),
+                glow_size: 7.0,
+                edge_color: Rgba::rgb(168, 170, 178),
+                key_size: 46.0,
+                key_gap: 2.0,
+                border_width: 0.0,
+                corner_radius: 7.0,
+                font: FontChoice::Arial,
+                font_size: 17.0,
+                label_position: LabelPosition::Corner,
+                bevel: 4.0,
+                plate_color: Rgba::rgb(212, 213, 216),
+                plate_edge_color: Rgba::rgb(150, 152, 158),
+                keys: tangerine_keys(),
+                ..classic
+            },
         }
     }
+}
+
+/// The dark grey and orange keycaps of the Tangerine board; the rest are the style's white ones.
+fn tangerine_keys() -> BTreeMap<String, toml::Table> {
+    let table = |text: &str| -> toml::Table { toml::from_str(text).expect("built-in keycap") };
+    let dark = table(
+        "key_color = [50, 52, 56]\nkey_color_2 = [66, 68, 73]\nlabel_color = [238, 239, 242]\nedge_color = [32, 33, 36]",
+    );
+    let orange = table(
+        "key_color = [184, 86, 46]\nkey_color_2 = [204, 104, 62]\nlabel_color = [255, 236, 226]\nedge_color = [134, 58, 28]\n\
+         pressed_color = [255, 255, 255]\npressed_label_color = [184, 86, 46]",
+    );
+    let knob = table(
+        "label = \"\"\nkey_color = [240, 242, 245]\nkey_color_2 = [164, 168, 176]\nedge_color = [128, 130, 136]\ncorner_radius = 50.0\nbevel = 5.0",
+    );
+    let mut keys = BTreeMap::new();
+    for name in [
+        "F5",
+        "F6",
+        "F7",
+        "F8",
+        "Delete",
+        "Backspace",
+        "Tab",
+        "CapsLock",
+        "ShiftLeft",
+        "ShiftRight",
+        "ControlLeft",
+        "SuperLeft",
+        "AltLeft",
+        "AltRight",
+        "Fn",
+        "ControlRight",
+        "Insert",
+        "End",
+        "PageUp",
+        "PageDown",
+    ] {
+        keys.insert(name.to_owned(), dark.clone());
+    }
+    for name in [
+        "Escape",
+        "Enter",
+        "Space",
+        "ArrowUp",
+        "ArrowLeft",
+        "ArrowDown",
+        "ArrowRight",
+    ] {
+        keys.insert(name.to_owned(), orange.clone());
+    }
+    keys.insert("AudioVolumeMute".to_owned(), knob);
+    keys
 }
 
 impl MouseStyle {
     fn build(self) -> MouseLook {
         let base = MouseLook {
+            svg: String::new(),
+            buttons: BTreeMap::new(),
             outline_color: Rgba::rgb(240, 240, 240),
             body_color: Rgba::rgb(240, 240, 240),
             accent_color: Rgba::rgb(240, 240, 240),
@@ -511,6 +902,8 @@ impl MouseStyle {
                 ..base
             },
             Self::Solid => MouseLook {
+                svg: String::new(),
+                buttons: BTreeMap::new(),
                 outline_color: Rgba::rgb(20, 21, 25),
                 body_color: Rgba::rgb(64, 68, 77),
                 accent_color: Rgba::rgb(110, 116, 128),
@@ -520,6 +913,8 @@ impl MouseStyle {
                 glow: 0.0,
             },
             Self::Cyber => MouseLook {
+                svg: String::new(),
+                buttons: BTreeMap::new(),
                 outline_color: Rgba::rgb(0, 240, 210),
                 body_color: Rgba([0, 40, 50, 150]),
                 accent_color: Rgba::rgb(255, 0, 150),
@@ -529,6 +924,8 @@ impl MouseStyle {
                 glow: 0.8,
             },
             Self::Gaming => MouseLook {
+                svg: String::new(),
+                buttons: BTreeMap::new(),
                 outline_color: Rgba::rgb(60, 64, 72),
                 body_color: Rgba([22, 24, 28, 230]),
                 accent_color: Rgba::rgb(130, 70, 255),
@@ -536,6 +933,50 @@ impl MouseStyle {
                 released_color: Rgba([0, 200, 255, 150]),
                 scroll_color: Rgba::rgb(0, 200, 255),
                 glow: 0.7,
+            },
+            Self::Pixel => MouseLook {
+                svg: String::new(),
+                buttons: BTreeMap::new(),
+                outline_color: Rgba::rgb(130, 236, 120),
+                body_color: Rgba::rgb(40, 32, 68),
+                accent_color: Rgba::rgb(230, 255, 220),
+                pressed_color: Rgba::rgb(130, 236, 120),
+                released_color: Rgba([130, 236, 120, 130]),
+                scroll_color: Rgba::rgb(255, 220, 90),
+                glow: 0.0,
+            },
+            Self::Hud => MouseLook {
+                svg: String::new(),
+                buttons: BTreeMap::new(),
+                outline_color: Rgba::rgb(80, 230, 255),
+                body_color: Rgba([0, 30, 40, 90]),
+                accent_color: Rgba([80, 230, 255, 170]),
+                pressed_color: Rgba([80, 230, 255, 150]),
+                released_color: Rgba([80, 230, 255, 70]),
+                scroll_color: Rgba::rgb(255, 255, 255),
+                glow: 0.6,
+            },
+            Self::Ultralight => MouseLook {
+                svg: String::new(),
+                buttons: BTreeMap::new(),
+                outline_color: Rgba::rgb(92, 95, 102),
+                body_color: Rgba::rgb(46, 47, 50),
+                accent_color: Rgba::rgb(128, 214, 36),
+                pressed_color: Rgba::rgb(206, 255, 130),
+                released_color: Rgba([128, 214, 36, 150]),
+                scroll_color: Rgba::rgb(255, 255, 255),
+                glow: 0.4,
+            },
+            Self::Pebble => MouseLook {
+                svg: String::new(),
+                buttons: BTreeMap::new(),
+                outline_color: Rgba::rgb(128, 132, 140),
+                body_color: Rgba::rgb(56, 58, 63),
+                accent_color: Rgba::rgb(20, 21, 24),
+                pressed_color: Rgba::rgb(240, 150, 178),
+                released_color: Rgba([240, 150, 178, 140]),
+                scroll_color: Rgba::rgb(240, 150, 178),
+                glow: 0.0,
             },
         }
     }
@@ -547,6 +988,10 @@ impl MouseStyle {
             Self::Solid => include_str!("../../assets/widgets/mouse-solid.svg"),
             Self::Cyber => include_str!("../../assets/widgets/mouse-cyber.svg"),
             Self::Gaming => include_str!("../../assets/widgets/mouse-gaming.svg"),
+            Self::Pixel => include_str!("../../assets/widgets/mouse-pixel.svg"),
+            Self::Hud => include_str!("../../assets/widgets/mouse-hud.svg"),
+            Self::Pebble => include_str!("../../assets/widgets/mouse-pebble.svg"),
+            Self::Ultralight => include_str!("../../assets/widgets/mouse-ultralight.svg"),
         }
     }
 }

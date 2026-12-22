@@ -5,10 +5,11 @@ use std::time::{Duration, Instant};
 use egui::{Align, Frame, Id, Layout, Margin, RichText, Stroke, Ui, vec2};
 use serde_json::Value;
 
+use super::screen_view;
 use super::{
     ACCENT, AppUi, BG, BORDER, CONTROL_HEIGHT, Confirm, DANGER, GREEN_LIGHT, HEADING, ICON, MUTED,
-    PANEL, S2, S3, S4, S5, TEXT, TITLE, Then, card, glyph, icon, icon_button, layout, live_badge,
-    muted, placement, primary, segmented, semibold, toggle,
+    PANEL, S2, S3, S4, S5, TEXT, TITLE, Then, card, glyph, icon, icon_button, live_badge, muted,
+    placement, primary, segmented, semibold, toggle,
 };
 use crate::ui::host::{Command, HostView, Outcome, name_problem};
 
@@ -53,7 +54,9 @@ impl AppUi {
         }
 
         let room = ui.available_width();
+        // The canvas is its own preview; the mock screen helps only with placement.
         if let Some(profile) = &self.profile
+            && self.tab == 1
             && room >= FORM_MIN_WIDTH + SCREEN_DEFAULT_WIDTH
         {
             egui::Panel::right("screen")
@@ -90,7 +93,10 @@ impl AppUi {
     }
 
     pub(super) fn main(&mut self, ui: &mut Ui, host: &HostView) {
-        ui.set_max_width(ui.available_width().min(900.0));
+        ui.set_max_width(
+            ui.available_width()
+                .min(if self.tab == 0 { 1300.0 } else { 900.0 }),
+        );
         if let Some(name) = self.selected.clone() {
             self.title_bar(ui, host, &name);
             ui.add_space(S4);
@@ -106,17 +112,34 @@ impl AppUi {
 
         match &mut self.profile {
             Some(profile) => {
-                segmented(ui, &mut self.tab, &["Widgets", "Arrange", "Placement"]);
-                self.arrange.open = self.tab == 1;
+                if segmented(ui, &mut self.tab, &["Widgets", "Placement", "Games"]) && self.tab == 2
+                {
+                    self.commands.push(Command::ListGames);
+                }
                 ui.add_space(S3);
-                match self.tab {
-                    0 => self.layout.show(ui, profile, &self.forms),
-                    1 => {
-                        if let Some(command) = self.arrange.show(ui, profile) {
-                            self.commands.push(command);
-                        }
+                if self.tab == 2 {
+                    let name = self.selected.clone().unwrap_or_default();
+                    self.games.show(ui, &name, &mut self.commands);
+                } else {
+                    let shown = self.screen_edit;
+                    let monitor = screen_view::bar(ui, &mut self.screen_edit, profile, host);
+                    if shown != self.screen_edit {
+                        self.arrange.reset();
                     }
-                    _ => placement::show(ui, profile, &self.forms, host),
+                    self.arrange.screens = host.monitors.len();
+                    // A screen with settings of its own is edited through a view of it.
+                    let before = screen_view::needs_view(profile, monitor)
+                        .then(|| screen_view::view(profile, monitor));
+                    let mut view = before.clone();
+                    let edited = view.as_mut().unwrap_or(profile);
+                    if self.tab == 1 {
+                        placement::show(ui, edited, &self.forms, host);
+                    } else if let Some(command) = self.arrange.show(ui, edited, &self.forms) {
+                        self.commands.push(command);
+                    }
+                    if let (Some(before), Some(after)) = (before, view) {
+                        screen_view::merge(profile, monitor, &before, &after);
+                    }
                 }
                 ui.add_space(S5);
             }
@@ -418,7 +441,6 @@ impl AppUi {
         self.error = None;
         self.notice = None;
         self.preview_error = None;
-        self.layout = layout::LayoutState::default();
         self.arrange.reset();
         self.commands.push(Command::Open(name));
     }

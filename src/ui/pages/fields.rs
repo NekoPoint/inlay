@@ -193,7 +193,13 @@ fn control(ui: &mut Ui, spec: &FieldSpec, map: &mut Map<String, Value>, fallback
                     map.insert(key.to_owned(), rgba_value(with_rgb(rgba, rgb)));
                 }
                 let slider = egui::Slider::new(&mut percent, 0..=100).suffix("%");
-                if ui.add(slider).on_hover_text("Opacity").changed() {
+                if ui
+                    .add(slider)
+                    .on_hover_text(
+                        "How solid this color is: 100 % hides what is behind, 0 % is invisible",
+                    )
+                    .changed()
+                {
                     map.insert(key.to_owned(), rgba_value(with_alpha(rgba, percent)));
                 }
             });
@@ -243,7 +249,23 @@ fn control(ui: &mut Ui, spec: &FieldSpec, map: &mut Map<String, Value>, fallback
                 .flatten()
                 .filter_map(|v| v.as_str().map(str::to_owned))
                 .collect();
-            if keys::picker(ui, &preset, &mut hidden) {
+            // The keyboard picture needs more room than the options column has.
+            let open_id = ui.scope_id().with("key picker");
+            let mut open = ui.data(|d| d.get_temp(open_id)).unwrap_or(false);
+            if ui.button("Choose keys…").clicked() {
+                open = true;
+            }
+            let mut changed = false;
+            egui::Window::new("Keys to show")
+                .id(open_id)
+                .open(&mut open)
+                .collapsible(false)
+                .default_width(760.0)
+                .show(ui.ctx(), |ui| {
+                    changed = keys::picker(ui, &preset, &mut hidden);
+                });
+            ui.data_mut(|d| d.insert_temp(open_id, open));
+            if changed {
                 if hidden.is_empty() {
                     map.remove(key);
                 } else {

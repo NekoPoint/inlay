@@ -20,11 +20,11 @@ Inlay puts your inputs on screen for streams, tutorials and recordings. It draws
 
 | Start screen | Profile editor |
 |---|---|
-| ![Start screen: where the overlay shows, OBS address and profile cards](docs/images/home.png) | ![Profile editor: widgets, arrange and placement with a live preview](docs/images/profiles.png) |
+| ![Start screen: where the overlay shows, OBS address and profile cards](docs/images/home.png) | ![Profile editor: the widget canvas with options](docs/images/profiles.png) |
 
-| Styles | Arrange |
+| Styles | |
 |---|---|
-| ![Styles page: keyboard style cards and fine-tuning](docs/images/styles.png) | ![Arrange mode: drag widgets and keys on a canvas](docs/images/arrange.png) |
+| ![Styles page: keyboard style cards and fine-tuning](docs/images/styles.png) | |
 
 ## What you can show
 
@@ -41,8 +41,12 @@ Inlay puts your inputs on screen for streams, tutorials and recordings. It draws
 
 - **Safe in games.** Input is read through Raw Input while the game keeps focus. Nothing is hooked or injected.
 - **Invisible to the mouse.** The window has no background, sits above everything and passes every click through. You set the opacity of idle outlines and of pressed keys separately.
-- **Your look.** Seven keyboard styles (Classic Outline, Modern, Minimal, Neon, Flat, Glass, Gaming) and five mouse styles (Base, Minimal Outline, Solid, Cyber, Modern Gaming), chosen independently. Each can be tuned: colors, shape, depth, glow, font and size.
-- **Your layout.** A profile is built from widgets arranged in rows and columns, or placed freely on a canvas in Arrange mode, which has undo, a grid and snapping. Individual keys or whole key groups can be hidden. Saving applies the change immediately.
+- **Your look.** Sixteen keyboard styles and nine mouse styles, chosen independently. Each can be tuned: colors, shape, depth, glow, font and size.
+- **Your layout.** Add widgets to a canvas and drag them where you want, with undo, a grid and snapping. Individual keys or whole key groups can be hidden. Saving applies the change immediately.
+- **Your styles.** Save a tuned look as a file, edit it, share it.
+- **Per-game profiles.** A profile can switch on by itself while its game is in front.
+- **Cursor effects.** Click marks, a highlight, a trail and scroll arrows, with your own saved presets.
+- **Updates.** A button in Settings, or `inlay-update.exe`; profiles and settings stay.
 - **Made for OBS.** Add the overlay as a Browser Source for true transparency: no window to keep open and no color key. You can also show it on your own screen while keeping it out of recordings.
 
 ## Install
@@ -63,7 +67,7 @@ Extract it to a folder of its own and run `inlay.exe`.
 
 1. Launch `inlay.exe`. The overlay appears in the bottom-left corner and the app window opens.
 2. On the start screen pick where the overlay is shown and press **Show** on a profile. For OBS, copy the Browser Source address instead.
-3. Click a profile card to edit its widgets, arrangement and placement, then press **Save**.
+3. Click a profile card to edit its widgets and placement, then press **Save**.
 4. Open **Styles** to choose the keyboard and mouse look.
 5. Close the window. Inlay keeps running in the tray. Double-click the tray icon to bring the window back, and use `Ctrl+Alt+F12` to hide or show the overlay.
 

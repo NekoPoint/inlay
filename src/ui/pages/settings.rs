@@ -49,6 +49,55 @@ impl AppUi {
             }
         });
         ui.add_space(S5);
+        group(ui, "Screens", |ui| {
+            for m in &host.monitors {
+                let [left, top, right, bottom] = m.bounds;
+                let title = format!(
+                    "Monitor {}{} · {} × {}",
+                    m.index + 1,
+                    if m.primary { " (primary)" } else { "" },
+                    right - left,
+                    bottom - top
+                );
+                if m.index == host.main_monitor {
+                    let note = "The active profile. Move it in the profile's Placement tab.";
+                    setting_row(ui, icon::WINDOW, &title, Some(note), |ui| {
+                        ui.label(muted("Main overlay"));
+                    });
+                    continue;
+                }
+                let current = host.screens.get(&m.index.to_string());
+                let mut picked = current.cloned();
+                setting_row(ui, icon::WINDOW, &title, None, |ui| {
+                    egui::ComboBox::from_id_salt(("screen", m.index))
+                        .selected_text(picked.as_deref().unwrap_or("The active profile"))
+                        .width(220.0)
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(&mut picked, None, "The active profile");
+                            for name in &host.profiles {
+                                ui.selectable_value(&mut picked, Some(name.clone()), name);
+                            }
+                        });
+                });
+                if picked.as_ref() != current {
+                    self.commands.push(Command::SetScreen {
+                        monitor: m.index,
+                        profile: picked,
+                    });
+                }
+            }
+            if host.monitors.len() < 2 {
+                ui.label(
+                    muted("Plug in a second monitor to show the overlay there too.").size(SMALL),
+                );
+            } else {
+                ui.label(
+                    muted("In the profile editor, pick the screen at the top to choose its widgets. Pick another profile here only to show something else entirely.")
+                        .size(SMALL),
+                );
+            }
+        });
+        ui.add_space(S5);
         group(ui, "Start", |ui| {
             let mut at_start = host.show_window_at_start;
             if setting_row(ui, icon::WINDOW, "Open this window at start", None, |ui| {
@@ -62,6 +111,43 @@ impl AppUi {
             }) {
                 self.commands
                     .push(Command::SetStartWithWindows(with_windows));
+            }
+            let done = self.shortcut_made.then_some("Shortcut created.");
+            if setting_row(ui, icon::WINDOW, "Desktop shortcut", done, |ui| {
+                ui.button("Create desktop shortcut").clicked()
+            }) {
+                self.commands.push(Command::CreateShortcut);
+            }
+        });
+        ui.add_space(S5);
+        group(ui, "Updates", |ui| {
+            let available = match &self.update {
+                Some(Ok(Some(version))) => Some(version.clone()),
+                _ => None,
+            };
+            let status = match &self.update {
+                None => format!("You have Inlay {}.", host.version),
+                Some(Ok(None)) => format!("Inlay {} is the latest version.", host.version),
+                Some(Ok(Some(v))) if self.dirty() => {
+                    format!("Inlay {v} is available. Save or discard your changes first.")
+                }
+                Some(Ok(Some(v))) => format!(
+                    "Inlay {v} is available. Update now? Profiles, styles and settings stay."
+                ),
+                Some(Err(e)) => e.clone(),
+            };
+            let can_update = !self.dirty();
+            let mut update_now = false;
+            let check = setting_row(ui, icon::START, "Updates", Some(&status), |ui| {
+                if available.is_some() {
+                    update_now = ui.add_enabled(can_update, primary("Update now")).clicked();
+                }
+                ui.button("Check for updates").clicked()
+            });
+            if update_now {
+                self.commands.push(Command::RunUpdate);
+            } else if check {
+                self.commands.push(Command::CheckUpdate);
             }
         });
     }

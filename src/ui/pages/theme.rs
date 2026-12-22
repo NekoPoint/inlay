@@ -58,6 +58,7 @@ pub mod icon {
     pub const BACK: &str = "\u{E72B}";
     pub const PROFILES: &str = "\u{E8F1}";
     pub const STYLES: &str = "\u{E790}";
+    pub const CURSOR: &str = "\u{E962}";
     pub const SETTINGS: &str = "\u{E713}";
     pub const ABOUT: &str = "\u{E946}";
     pub const KEYBOARD: &str = "\u{E765}";
@@ -78,12 +79,7 @@ pub mod icon {
     pub const OPEN: &str = "\u{E8A7}";
     pub const NEWS: &str = "\u{E789}";
     pub const START: &str = "\u{E768}";
-    pub const CHEVRON_DOWN: &str = "\u{E70D}";
-    pub const UP: &str = "\u{E74A}";
-    pub const DOWN: &str = "\u{E74B}";
     pub const CLOSE: &str = "\u{E711}";
-    pub const SWAP: &str = "\u{E8AB}";
-    pub const GRIP: &str = "\u{E76F}";
     pub const UNDO: &str = "\u{E7A7}";
     pub const REDO: &str = "\u{E7A6}";
 }

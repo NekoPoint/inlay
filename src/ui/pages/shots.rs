@@ -133,8 +133,21 @@ pub fn shoot(page: Page, size: (f32, f32), name: &str) {
 }
 
 pub fn shoot_with(page: Page, size: (f32, f32), name: &str, setup: impl FnOnce(&mut AppUi)) {
+    render(page, size, name, host(&["default", "gamepad"]), setup);
+}
+
+fn shoot_host(page: Page, size: (f32, f32), name: &str, host: HostView) {
+    render(page, size, name, host, |_| {});
+}
+
+fn render(
+    page: Page,
+    size: (f32, f32),
+    name: &str,
+    host: HostView,
+    setup: impl FnOnce(&mut AppUi),
+) {
     let text = std::fs::read_to_string("assets/profiles/default.toml").unwrap();
-    let host = host(&["default", "gamepad"]);
     let ctx = context();
     ctx.set_pixels_per_point(PPP);
     let mut state = AppUi::new();
@@ -183,14 +196,125 @@ fn shots() {
         Page::Profiles,
         (1280.0, 1100.0),
         "profiles-placement",
-        |s| s.tab = 2,
+        |s| s.tab = 1,
     );
     shoot(Page::Styles, (1280.0, 1500.0), "styles-full");
-    // The default profile's keyboard, opened in the layout editor.
-    shoot_with(Page::Profiles, (1280.0, 2600.0), "profiles-keyboard", |s| {
-        s.layout.selected = Some(vec![1, 0]);
+    shoot_with(Page::Profiles, (1280.0, 700.0), "profiles-games", |s| {
+        s.tab = 2;
+        s.games.games = [("cs2.exe".to_owned(), "default".to_owned())].into();
     });
-    shoot_with(Page::Profiles, (1280.0, 1100.0), "profiles-arrange", |s| {
-        s.tab = 1;
+    shoot_with(Page::Settings, (1280.0, 900.0), "settings-update", |s| {
+        s.update = Some(Ok(Some("9.0.0".to_owned())));
+    });
+    shoot_with(Page::Styles, (1280.0, 900.0), "studio", |s| {
+        let mut studio = super::studio::Studio::scratch("keyboard");
+        studio.name = "My arrow".into();
+        studio.node.insert(
+            "points".into(),
+            serde_json::json!([[50, 0], [100, 35], [85, 100], [15, 100], [0, 35]]),
+        );
+        studio
+            .node
+            .insert("key_color_2".into(), serde_json::json!([90, 40, 120]));
+        s.styles.studio = Some(studio);
+    });
+    shoot_with(Page::Styles, (1280.0, 900.0), "studio-mouse", |s| {
+        s.styles.studio = Some(super::studio::Studio::scratch("mouse"));
+    });
+    shoot_with(Page::Styles, (1280.0, 2200.0), "styles-mine-chosen", |s| {
+        let file = serde_json::json!({ "widget": "keyboard", "style": "hive",
+            "outline_color": [120, 200, 255] });
+        let keyboard = &mut s.profile.as_mut().unwrap()["layout"]["column"][1]["row"][0];
+        keyboard["style"] = "hive".into();
+        keyboard["outline_color"] = serde_json::json!([120, 200, 255]);
+        s.styles
+            .on_files(vec![("Blue hive".into(), Ok(file))], &mut s.commands);
+    });
+    shoot_with(Page::Profiles, (1280.0, 1000.0), "pro-key", |s| {
+        let keyboard = &mut s.profile.as_mut().unwrap()["layout"]["column"][1]["row"][0];
+        keyboard["style"] = "tangerine".into();
+        keyboard["preset"] = "compact".into();
+        s.arrange.open_pro("KeyW");
+    });
+    shoot_with(Page::Profiles, (1280.0, 1000.0), "pro-mouse", |s| {
+        let mouse = &mut s.profile.as_mut().unwrap()["layout"]["column"][1]["row"][1];
+        mouse["style"] = "ultralight".into();
+        s.arrange.open_pro_mouse(2);
+    });
+    shoot_with(Page::Styles, (1280.0, 2400.0), "styles-tangerine", |s| {
+        let keyboard = &mut s.profile.as_mut().unwrap()["layout"]["column"][1]["row"][0];
+        keyboard["style"] = "tangerine".into();
+    });
+    shoot_with(Page::Styles, (1600.0, 1000.0), "styles-pro", |s| {
+        let keyboard = &mut s.profile.as_mut().unwrap()["layout"]["column"][1]["row"][0];
+        keyboard["style"] = "tangerine".into();
+        keyboard["preset"] = "compact".into();
+        s.styles.pro = true;
+        s.styles.picked = vec!["KeyW".into()];
+    });
+    shoot_with(Page::Styles, (1600.0, 1000.0), "styles-pro-mouse", |s| {
+        let mouse = &mut s.profile.as_mut().unwrap()["layout"]["column"][1]["row"][1];
+        mouse["style"] = "ultralight".into();
+        s.styles.pro = true;
+        s.styles.set_mouse(true);
+    });
+    shoot_with(Page::Profiles, (1280.0, 1000.0), "widget-size", |s| {
+        s.arrange.open_pro_mouse(2);
+    });
+    let mut two = host(&["default", "gamepad"]);
+    two.monitors = vec![two.monitors[0].clone(), two.monitors[0].clone()];
+    two.monitors[1].index = 1;
+    two.monitors[1].primary = false;
+    two.screens = [("1".to_owned(), "gamepad".to_owned())].into();
+    let mut fx = host(&["default", "gamepad"]);
+    fx.cursor = crate::cursor_style::CursorEffects::presets()[1].1;
+    fx.cursor_presets = [
+        ("Стрим".to_owned(), fx.cursor),
+        ("Work".to_owned(), Default::default()),
+    ]
+    .into();
+    shoot_host(Page::Cursor, (1280.0, 1500.0), "cursor", fx);
+    let both = || {
+        let mut two = host(&["default", "gamepad"]);
+        two.monitors = vec![two.monitors[0].clone(), two.monitors[0].clone()];
+        two.monitors[1].index = 1;
+        two.monitors[1].primary = false;
+        two
+    };
+    shoot_host(Page::Settings, (1280.0, 1100.0), "settings-screens", two);
+    render(
+        Page::Profiles,
+        (1280.0, 1100.0),
+        "screens-widgets",
+        both(),
+        |s| {
+            s.arrange.open_pro_mouse(2);
+        },
+    );
+    render(
+        Page::Profiles,
+        (1280.0, 1000.0),
+        "screens-many",
+        both(),
+        |s| {
+            s.arrange.selected = Some(1);
+            s.arrange.also = vec![2];
+        },
+    );
+    shoot_with(Page::Styles, (1280.0, 2200.0), "styles-mine", |s| {
+        let file = serde_json::json!({ "widget": "keyboard", "style": "hive",
+            "outline_color": [120, 200, 255] });
+        let broken = Err("expected a value at line 2".to_owned());
+        s.styles.on_files(
+            vec![("Blue hive".into(), Ok(file)), ("Broken".into(), broken)],
+            &mut s.commands,
+        );
+    });
+    shoot_with(Page::Styles, (1280.0, 1000.0), "styles-mouse", |s| {
+        s.styles.set_mouse(true)
+    });
+    // The default profile's keyboard, selected on the canvas.
+    shoot_with(Page::Profiles, (1280.0, 1000.0), "profiles-keyboard", |s| {
+        s.arrange.selected = Some(1);
     });
 }

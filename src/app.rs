@@ -15,17 +15,21 @@ use winit::event::{DeviceEvent, DeviceId, StartCause, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, DeviceEvents, EventLoopProxy};
 use winit::window::WindowId;
 
+use crate::cursor::CursorFx;
 use crate::dialog;
+use crate::games;
 use crate::input::gamepad::GamepadThreads;
 use crate::input::{self, InputEvent, InputState, PadEvent};
+use crate::overlay::monitor_infos;
 use crate::overlay::{
-    BrowserSource, ForegroundWatcher, OverlayWindow, take_display_changed,
-    take_open_window_requested,
+    BrowserSource, ForegroundWatcher, OverlayWindow, keep_on_top, take_display_changed,
+    take_front_app, take_open_window_requested,
 };
 use crate::profile::{self, Profile};
 use crate::render::composite_layers;
 use crate::render::glow::GlowCache;
 use crate::scene::Scene;
+use crate::screens::{self, Screen};
 use crate::settings::{self, Display, Output, Settings, State};
 use crate::tray::{Tray, TrayAction};
 use crate::ui::{Status, ToOverlay, ToWindow, WindowProcess};
@@ -82,6 +86,11 @@ pub struct App {
     window: Option<OverlayWindow>,
     resources: Option<Resources>,
     scene: Option<Scene>,
+    cursor: CursorFx,
+    /// The profile on screen (saved or previewed): its widgets may be on other monitors too.
+    shown: Option<Profile>,
+    /// The overlay on the other monitors.
+    screens: Vec<Screen>,
     pixmap: Option<Pixmap>,
     /// Highlight layer, only for profiles with `highlight_opacity`.
     highlight: Option<Pixmap>,
@@ -112,6 +121,8 @@ pub struct App {
     app_window: Option<WindowProcess>,
     /// The scene on screen is an unsaved preview, not `active_profile`.
     previewing: bool,
+    /// Profile to go back to after a game with its own one is left.
+    game_back: Option<String>,
     reload_at: Option<Instant>,
     /// Frames over budget, the worst one (total, draw, present), and when counting started.
     slow_frames: (u32, (Duration, Duration, Duration), Instant),
@@ -133,6 +144,9 @@ impl App {
             window: None,
             resources: None,
             scene: None,
+            screens: Vec::new(),
+            shown: None,
+            cursor: CursorFx::default(),
             pixmap: None,
             highlight: None,
             glow: GlowCache::default(),
@@ -154,6 +168,7 @@ impl App {
                 .inspect_err(|e| tracing::error!("OBS browser source: {e:#}"))
                 .ok(),
             previewing: false,
+            game_back: None,
             reload_at: None,
             slow_frames: (0, Default::default(), Instant::now()),
             frame_parts: Default::default(),
@@ -186,6 +201,9 @@ impl App {
             window.set_hidden_from_capture(true);
         }
         self.window = Some(window);
+        self.cursor.set(self.state.cursor);
+        self.cursor
+            .set_hidden_from_capture(self.state.hide_from_capture);
 
         self.settings = Settings::load_or_create(&self.app_dir);
         let hotkey = self.settings.toggle_hotkey.clone();
@@ -207,6 +225,7 @@ impl App {
             return Ok(());
         }
         tracing::info!(dir = ?self.profiles_dir, frame_ms = self.frame_interval.as_secs_f32() * 1000.0, "ready");
+        self.open_screens();
         self.set_display(event_loop, self.state.output.into());
         if self.launch.window || first_run || self.settings.show_window_at_start {
             self.open_app_window();
@@ -227,10 +246,15 @@ impl App {
             Display::Obs => self.state.output = Output::Obs,
             Display::Hidden => {}
         }
-        if let Some(window) = &mut self.window {
+        for window in self
+            .window
+            .iter_mut()
+            .chain(self.screens.iter_mut().map(|s| &mut s.window))
+        {
             window.set_visible(display == Display::Screen);
         }
         self.hidden = display == Display::Hidden;
+        self.cursor.set_visible(display == Display::Screen);
         // Hidden = no input capture at all (raw input unregistered).
         event_loop.listen_device_events(if self.hidden {
             DeviceEvents::Never
@@ -239,7 +263,11 @@ impl App {
         });
         if self.hidden {
             self.input = InputState::default();
-            if let Some(scene) = &mut self.scene {
+            for scene in self
+                .scene
+                .iter_mut()
+                .chain(self.screens.iter_mut().map(|s| &mut s.scene))
+            {
                 scene.reset();
             }
         }
@@ -273,7 +301,12 @@ impl App {
 
     fn set_hide_from_capture(&mut self, hide: bool) {
         self.state.hide_from_capture = hide;
-        if let Some(window) = &self.window {
+        self.cursor.set_hidden_from_capture(hide);
+        for window in self
+            .window
+            .iter()
+            .chain(self.screens.iter().map(|s| &s.window))
+        {
             window.set_hidden_from_capture(hide);
         }
         self.save_state();
@@ -342,10 +375,11 @@ impl App {
         self.set_previewing(false);
         let built = Profile::load(path).and_then(|p| {
             let scene = Scene::build(&p, self.resources()?)?;
-            Ok((profile::label(&p, path), scene))
+            Ok((profile::label(&p, path), p, scene))
         });
         match built {
-            Ok((name, scene)) => {
+            Ok((name, profile, scene)) => {
+                self.shown = Some(profile);
                 self.install_scene(scene)?;
                 self.active_profile = Some(path.to_path_buf());
                 if let Some(tray) = &mut self.tray {
@@ -370,6 +404,7 @@ impl App {
     fn install_builtin(&mut self) -> Result<()> {
         let profile = Profile::parse(profile::BUILTIN_DEFAULT).context("built-in profile")?;
         let scene = Scene::build(&profile, self.resources()?)?;
+        self.shown = Some(profile);
         self.install_scene(scene)
     }
 
@@ -378,7 +413,7 @@ impl App {
         // Glow sprites are keyed by color and size; drop the old profile's so editing styles can't grow the cache.
         self.glow = GlowCache::default();
         self.fit_to_display()?;
-        self.sync_gamepads();
+        self.open_screens();
         Ok(())
     }
 
@@ -387,18 +422,85 @@ impl App {
         let (Some(window), Some(scene)) = (self.window.as_mut(), self.scene.as_ref()) else {
             return Ok(());
         };
-        window.set_monitor(scene.monitor)?;
-        let scale = window.scale() * scene.scale;
-        let (w, h) = scene.size;
-        let (pw, ph) = ((w * scale).ceil() as u32, (h * scale).ceil() as u32);
-        let alloc = || Pixmap::new(pw, ph).context("pixmap alloc");
-        self.pixmap = Some(alloc()?);
-        self.highlight = match scene.highlight_opacity {
-            Some(_) => Some(alloc()?),
-            None => None,
-        };
+        let (pixmap, highlight) = screens::fit(window, scene)?;
+        (self.pixmap, self.highlight) = (Some(pixmap), highlight);
         self.dirty = true;
         Ok(())
+    }
+
+    /// Puts the overlay on every other monitor that shows something: a profile picked for it in
+    /// Settings, else the widgets of the shown profile that are on it.
+    fn open_screens(&mut self) {
+        let mut old = std::mem::take(&mut self.screens);
+        let Some(resources) = &self.resources else {
+            return;
+        };
+        let main = self.scene.as_ref().map(|s| s.monitor);
+        let monitors = monitor_infos().len();
+        let mut wanted: Vec<(usize, Scene)> = Vec::new();
+        for (monitor, name) in &self.state.screens {
+            let Ok(monitor) = monitor.parse::<usize>() else {
+                continue;
+            };
+            let path = self.profiles_dir.join(format!("{name}.toml"));
+            match Profile::load(&path).and_then(|p| Scene::build(&p, resources)) {
+                Ok(mut scene) => {
+                    scene.monitor = monitor;
+                    wanted.push((monitor, scene));
+                }
+                Err(e) => tracing::warn!(monitor, profile = %name, "screen: {e:#}"),
+            }
+        }
+        for monitor in self.shown.iter().flat_map(Profile::other_monitors) {
+            if wanted.iter().any(|(m, _)| *m == monitor) {
+                continue;
+            }
+            match self
+                .shown
+                .as_ref()
+                .map(|p| Scene::build_for(p, resources, monitor))
+            {
+                Some(Ok(scene)) => wanted.push((monitor, scene)),
+                Some(Err(e)) => tracing::warn!(monitor, "screen: {e:#}"),
+                None => {}
+            }
+        }
+        for (monitor, scene) in wanted {
+            // The main overlay is already there; an unplugged monitor would fall back onto it.
+            if Some(monitor) == main || monitor >= monitors {
+                continue;
+            }
+            let screen = match old.iter().position(|s| s.scene.monitor == monitor) {
+                Some(i) => {
+                    let mut screen = old.swap_remove(i);
+                    screen.set_scene(scene).map(|()| screen)
+                }
+                None => Screen::new(scene),
+            };
+            match screen {
+                Ok(mut screen) => {
+                    screen
+                        .window
+                        .set_hidden_from_capture(self.state.hide_from_capture);
+                    screen.window.set_visible(self.display() == Display::Screen);
+                    self.screens.push(screen);
+                }
+                Err(e) => tracing::warn!(monitor, "screen: {e:#}"),
+            }
+        }
+        keep_on_top(self.screens.iter().map(|s| s.window.hwnd()).collect());
+        self.dirty = true;
+        self.sync_gamepads();
+    }
+
+    fn set_screen(&mut self, monitor: usize, profile: Option<String>) {
+        match profile {
+            Some(profile) => self.state.screens.insert(monitor.to_string(), profile),
+            None => self.state.screens.remove(&monitor.to_string()),
+        };
+        self.save_state();
+        self.open_screens();
+        self.send_status();
     }
 
     /// Opens the app window (its own process), or brings it to the front.
@@ -451,6 +553,9 @@ impl App {
             hide_from_capture: self.state.hide_from_capture,
             obs_url: self.browser.as_ref().map(|_| BrowserSource::url()),
             show_window_at_start: self.settings.show_window_at_start,
+            screens: self.state.screens.clone(),
+            cursor: self.state.cursor,
+            main_monitor: self.scene.as_ref().map_or(0, |s| s.monitor),
         }));
     }
 
@@ -466,6 +571,18 @@ impl App {
             ToOverlay::SetHotkey(spec) => self.save_hotkey(&spec),
             ToOverlay::SetDisplay(display) => {
                 self.set_display(event_loop, display);
+                Ok(())
+            }
+            ToOverlay::SetScreen { monitor, profile } => {
+                self.set_screen(monitor, profile);
+                Ok(())
+            }
+            ToOverlay::SetCursor(effects) => {
+                self.state.cursor = effects;
+                self.cursor.set(effects);
+                self.save_state();
+                self.dirty = true;
+                self.send_status();
                 Ok(())
             }
             ToOverlay::SetHideFromCapture(hide) => {
@@ -492,14 +609,47 @@ impl App {
     fn show_preview(&mut self, text: &str) -> Result<()> {
         let parsed = Profile::parse(text)?;
         let scene = Scene::build(&parsed, self.resources()?)?;
+        self.shown = Some(parsed);
         self.install_scene(scene)?;
         self.set_previewing(true);
+        Ok(())
+    }
+
+    /// Applies the profile of the app that came forward, or returns to the one from before it.
+    fn follow_front_app(&mut self, app: &str) -> Result<()> {
+        if self.previewing {
+            return Ok(());
+        }
+        let Some(active) = self
+            .active_profile
+            .as_deref()
+            .and_then(|p| Some(p.file_stem()?.to_string_lossy().into_owned()))
+        else {
+            return Ok(());
+        };
+        let games = games::load(&self.app_dir);
+        let game = games.get(app).map(String::as_str);
+        let Some(next) = games::switch(game, &active, &mut self.game_back) else {
+            return Ok(());
+        };
+        let path = self.profiles_dir.join(format!("{next}.toml"));
+        if !path.is_file() {
+            tracing::warn!(app, profile = %next, "no such profile");
+            return Ok(());
+        }
+        // A game's profile is borrowed: the next start opens the one picked by hand.
+        let remembered = self.state.last_profile.clone();
+        self.activate_profile(&path)?;
+        self.state.last_profile = remembered;
+        self.save_state();
+        self.send_status();
         Ok(())
     }
 
     fn activate_named(&mut self, name: &str) -> Result<()> {
         let path = self.profiles_dir.join(format!("{name}.toml"));
         anyhow::ensure!(path.is_file(), "profile {name:?} not found");
+        self.game_back = None;
         self.activate_profile(&path)?;
         anyhow::ensure!(
             self.active_profile.as_deref() == Some(path.as_path()),
@@ -584,7 +734,12 @@ impl App {
 
     /// Gamepad threads run only while not hidden and some widget uses them.
     fn sync_gamepads(&mut self) {
-        let needed = !self.hidden && self.scene.as_ref().is_some_and(|s| s.uses_gamepads());
+        let needed = !self.hidden
+            && self
+                .scene
+                .iter()
+                .chain(self.screens.iter().map(|s| &s.scene))
+                .any(Scene::uses_gamepads);
         match &self.gamepads {
             Some(threads) => threads.set_paused(!needed),
             None if needed => {
@@ -606,11 +761,16 @@ impl App {
             InputEvent::MouseMove { .. } | InputEvent::Gamepad(_) => tracing::trace!(?event),
             _ => tracing::debug!(?event),
         }
+        let now = Instant::now();
         if let Some(scene) = &mut self.scene
-            && scene.on_input(&event, Instant::now())
+            && scene.on_input(&event, now)
         {
             self.dirty = true;
         }
+        for screen in &mut self.screens {
+            self.dirty |= screen.on_input(&event, now);
+        }
+        self.dirty |= self.cursor.on_input(&event, now);
     }
 
     fn resources(&self) -> Result<&Resources> {
@@ -645,6 +805,7 @@ impl App {
 
     fn reload_profiles(&mut self) -> Result<()> {
         self.refresh_profile_list();
+        self.open_screens();
         if self.previewing {
             return Ok(()); // end_preview loads the active profile fresh
         }
@@ -658,8 +819,22 @@ impl App {
         }
     }
 
-    /// Draws the frame for wherever the overlay shows: the screen or its window.
+    /// Draws the frame everywhere the overlay shows.
     fn render(&mut self, now: Instant) -> Result<()> {
+        self.render_main(now)?;
+        for screen in &mut self.screens {
+            self.animating |= screen.render(now)?;
+        }
+        // An effect that can't be drawn mustn't take the overlay down.
+        match self.cursor.render(now) {
+            Ok(fading) => self.animating |= fading,
+            Err(e) => tracing::warn!("cursor effects: {e:#}"),
+        }
+        Ok(())
+    }
+
+    /// The main overlay: its screen window and the OBS stream.
+    fn render_main(&mut self, now: Instant) -> Result<()> {
         let (Some(window), Some(scene), Some(pixmap)) =
             (&mut self.window, &mut self.scene, &mut self.pixmap)
         else {
@@ -822,6 +997,7 @@ impl ApplicationHandler<UserEvent> for App {
         };
         match action {
             TrayAction::SelectProfile(i) => {
+                self.game_back = None;
                 if let Some(path) = self.profiles.get(i).cloned()
                     && let Err(e) = self.activate_profile(&path)
                 {
@@ -845,11 +1021,18 @@ impl ApplicationHandler<UserEvent> for App {
             self.open_app_window();
         }
 
+        if let Some(app) = take_front_app()
+            && let Err(e) = self.follow_front_app(&app)
+        {
+            return self.fail(event_loop, e);
+        }
+
         if take_display_changed() {
             tracing::info!("display changed; re-placing overlay");
             if let Err(e) = self.fit_to_display() {
                 return self.fail(event_loop, e);
             }
+            self.open_screens();
         }
 
         if self.reload_at.is_some_and(|t| now >= t) {

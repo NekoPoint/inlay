@@ -1,5 +1,6 @@
 //! Profile files (TOML): anchor, opacity, scale and the widget layout tree.
 
+pub mod css;
 pub mod layout;
 pub mod style;
 pub mod watch;
@@ -52,9 +53,49 @@ pub struct Profile {
     /// Logical px between widgets.
     #[serde(default = "default_gap")]
     pub gap: f32,
+    /// Placement of its own on other monitors, by monitor index.
+    #[serde(default)]
+    #[schemars(skip)]
+    pub monitors: std::collections::BTreeMap<String, MonitorPlacement>,
     /// Edited by the layout builder, not as a form field.
     #[schemars(skip)]
     pub layout: Node,
+}
+
+/// What another monitor does differently from `anchor`, `offset`, `scale` and the opacities.
+#[derive(Debug, Default, Clone, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct MonitorPlacement {
+    pub anchor: Option<Anchor>,
+    pub offset: Option<[f32; 2]>,
+    pub scale: Option<f32>,
+    pub opacity: Option<f32>,
+    pub highlight_opacity: Option<f32>,
+}
+
+impl Profile {
+    /// Every monitor a widget asks to be on, besides the profile's own.
+    pub fn other_monitors(&self) -> std::collections::BTreeSet<usize> {
+        fn walk(node: &Node, out: &mut std::collections::BTreeSet<usize>) {
+            match node {
+                Node::Widget { options, .. } => {
+                    let list = options.get("screens").and_then(toml::Value::as_array);
+                    out.extend(
+                        list.into_iter()
+                            .flatten()
+                            .filter_map(|v| usize::try_from(v.as_integer()?).ok()),
+                    );
+                }
+                Node::Row { row: nodes, .. } | Node::Column { column: nodes, .. } => {
+                    nodes.iter().for_each(|n| walk(n, out));
+                }
+            }
+        }
+        let mut out = std::collections::BTreeSet::new();
+        walk(&self.layout, &mut out);
+        out.remove(&self.monitor);
+        out
+    }
 }
 
 fn default_offset() -> [f32; 2] {

@@ -4,7 +4,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use anyhow::{Context, Result};
 use tiny_skia::Pixmap;
-use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, TRUE, WPARAM};
+use windows::Win32::Foundation::{
+    ERROR_CLASS_ALREADY_EXISTS, GetLastError, HWND, LPARAM, LRESULT, POINT, RECT, TRUE, WPARAM,
+};
 use windows::Win32::Graphics::Gdi::{
     EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITOR_DEFAULTTOPRIMARY, MONITORINFO,
     MonitorFromPoint,
@@ -12,12 +14,12 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, FindWindowW, HTTRANSPARENT, MA_NOACTIVATE,
-    MONITORINFOF_PRIMARY, PostMessageW, RegisterClassExW, SPI_SETWORKAREA, SW_HIDE,
-    SW_SHOWNOACTIVATE, SetWindowDisplayAffinity, ShowWindow, WDA_EXCLUDEFROMCAPTURE, WDA_NONE,
-    WM_APP, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_MOUSEACTIVATE, WM_NCHITTEST, WM_SETTINGCHANGE,
-    WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
-    WS_EX_TRANSPARENT, WS_POPUP,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, FindWindowW, HTTRANSPARENT, HWND_TOPMOST,
+    MA_NOACTIVATE, MONITORINFOF_PRIMARY, PostMessageW, RegisterClassExW, SPI_SETWORKAREA, SW_HIDE,
+    SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowDisplayAffinity,
+    SetWindowPos, ShowWindow, WDA_EXCLUDEFROMCAPTURE, WDA_NONE, WM_APP, WM_DISPLAYCHANGE,
+    WM_DPICHANGED, WM_MOUSEACTIVATE, WM_NCHITTEST, WM_SETTINGCHANGE, WNDCLASSEXW, WS_EX_LAYERED,
+    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
 };
 use windows::core::BOOL;
 use windows::core::{PCWSTR, w};
@@ -80,7 +82,8 @@ impl OverlayWindow {
                 lpszClassName: CLASS_NAME,
                 ..Default::default()
             };
-            if RegisterClassExW(&class) == 0 {
+            // Every screen has its own window of this one class.
+            if RegisterClassExW(&class) == 0 && GetLastError() != ERROR_CLASS_ALREADY_EXISTS {
                 anyhow::bail!("RegisterClassExW: {}", windows::core::Error::from_thread());
             }
 
@@ -169,6 +172,43 @@ impl OverlayWindow {
         self.work_area = monitor_work_area(monitor)?;
         self.scale = monitor_scale(monitor);
         tracing::debug!(index, work_area = ?self.work_area, scale = self.scale, "monitor selected");
+        Ok(())
+    }
+
+    /// Puts the window back above the others: a game coming forward takes the top.
+    pub fn raise(&self) {
+        unsafe {
+            let _ = SetWindowPos(
+                self.hwnd,
+                Some(HWND_TOPMOST),
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+            );
+        }
+    }
+
+    /// Shows `pixmap` with its middle at `at`, physical px.
+    pub fn present_centered(&mut self, pixmap: &Pixmap, at: POINT) -> Result<()> {
+        let corner = POINT {
+            x: at.x - pixmap.width() as i32 / 2,
+            y: at.y - pixmap.height() as i32 / 2,
+        };
+        self.present_at(pixmap, corner)
+    }
+
+    /// Shows `pixmap` with its top-left at `corner`, physical px.
+    pub fn present_at(&mut self, pixmap: &Pixmap, corner: POINT) -> Result<()> {
+        self.surface.present(self.hwnd, corner, pixmap, 1.0, None)?;
+        if self.visible && !self.shown {
+            unsafe {
+                let _ = ShowWindow(self.hwnd, SW_SHOWNOACTIVATE);
+            }
+            self.shown = true;
+            self.raise();
+        }
         Ok(())
     }
 

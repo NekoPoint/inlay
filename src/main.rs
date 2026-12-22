@@ -3,7 +3,10 @@
 
 mod app;
 mod autostart;
+mod cursor;
+mod cursor_style;
 mod dialog;
+mod games;
 mod input;
 mod instance;
 mod logfile;
@@ -11,9 +14,14 @@ mod overlay;
 mod profile;
 mod render;
 mod scene;
+mod screens;
 mod settings;
+mod shortcut;
 mod tray;
 mod ui;
+// Downloading and installing is `inlay-update.exe`'s half of the module.
+#[allow(dead_code)]
+mod update;
 mod widgets;
 
 use std::path::Path;

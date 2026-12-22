@@ -3,9 +3,10 @@
 
 use std::cell::RefCell;
 use std::collections::HashSet;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicIsize, Ordering};
 
-use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND};
+use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM};
 use windows::Win32::Security::{GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation};
 use windows::Win32::System::Threading::{
     GetCurrentProcess, GetCurrentProcessId, OpenProcess, OpenProcessToken, PROCESS_NAME_WIN32,
@@ -13,12 +14,63 @@ use windows::Win32::System::Threading::{
 };
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MENUPOPUPSTART, GetWindowThreadProcessId, HWND_TOPMOST,
-    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowPos, WINEVENT_OUTOFCONTEXT,
+    EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MENUPOPUPSTART, EnumWindows, GetWindowTextLengthW,
+    GetWindowThreadProcessId, HWND_TOPMOST, IsWindowVisible, SWP_NOACTIVATE, SWP_NOMOVE,
+    SWP_NOSIZE, SetWindowPos, WINEVENT_OUTOFCONTEXT,
 };
-use windows::core::PWSTR;
+use windows::core::{BOOL, PWSTR};
 
 static OVERLAY: AtomicIsize = AtomicIsize::new(0);
+static FRONT_APP: Mutex<Option<String>> = Mutex::new(None);
+/// Overlay windows of the other screens, kept on top like the main one.
+static EXTRA: Mutex<Vec<isize>> = Mutex::new(Vec::new());
+
+pub fn keep_on_top(windows: Vec<HWND>) {
+    if let Ok(mut extra) = EXTRA.lock() {
+        *extra = windows.iter().map(|w| w.0 as isize).collect();
+    }
+}
+
+/// Exe name (lower case) of the app that came forward since the last call.
+pub fn take_front_app() -> Option<String> {
+    FRONT_APP.lock().ok()?.take()
+}
+
+/// Exe names of the apps that have a window open, for the per-game profile list.
+pub fn running_apps() -> Vec<String> {
+    unsafe extern "system" fn add(window: HWND, list: LPARAM) -> BOOL {
+        unsafe {
+            if IsWindowVisible(window).as_bool()
+                && GetWindowTextLengthW(window) > 0
+                && !is_own_window(window)
+                && let Some(name) = window_app(window)
+            {
+                (*(list.0 as *mut Vec<String>)).push(name);
+            }
+        }
+        true.into()
+    }
+    let mut list: Vec<String> = Vec::new();
+    let _ = unsafe { EnumWindows(Some(add), LPARAM(&mut list as *mut _ as isize)) };
+    list.sort();
+    list.dedup();
+    list.retain(|n| {
+        !matches!(
+            n.as_str(),
+            "explorer.exe" | "inlay.exe" | "textinputhost.exe"
+        )
+    });
+    list
+}
+
+fn window_app(window: HWND) -> Option<String> {
+    let mut pid = 0;
+    unsafe { GetWindowThreadProcessId(window, Some(&mut pid)) };
+    (pid != 0)
+        .then(|| process_name(pid))
+        .flatten()
+        .map(|n| n.to_lowercase())
+}
 
 thread_local! {
     static SELF_ELEVATED: bool = process_elevated(None).unwrap_or(false);
@@ -97,19 +149,31 @@ unsafe extern "system" fn on_foreground(
     let overlay = HWND(OVERLAY.load(Ordering::Relaxed) as *mut _);
     // Our own windows (the tray menu's) come forward too; raising the overlay then would cover the menu.
     if !overlay.is_invalid() && overlay != window && !is_own_window(window) {
-        unsafe {
-            let _ = SetWindowPos(
-                overlay,
-                Some(HWND_TOPMOST),
-                0,
-                0,
-                0,
-                0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
-            );
+        let extra = EXTRA.lock().map(|e| e.clone()).unwrap_or_default();
+        for window in [overlay]
+            .into_iter()
+            .chain(extra.into_iter().map(|w| HWND(w as *mut _)))
+        {
+            unsafe {
+                let _ = SetWindowPos(
+                    window,
+                    Some(HWND_TOPMOST),
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+                );
+            }
         }
     }
     warn_if_elevated(window);
+    // Inlay's own windows don't count: opening the app window mustn't switch profiles.
+    if let Some(name) = window_app(window).filter(|n| n != "inlay.exe")
+        && let Ok(mut front) = FRONT_APP.lock()
+    {
+        *front = Some(name);
+    }
 }
 
 /// A tray menu opened while another app keeps the foreground lands under the topmost taskbar;

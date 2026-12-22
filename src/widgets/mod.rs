@@ -1,5 +1,6 @@
 //! Overlay widgets.
 
+pub mod adjusted;
 pub mod gamepad;
 pub mod keyboard;
 pub mod mouse;
@@ -87,7 +88,11 @@ pub fn build(name: &str, options: &toml::Table, res: &Resources) -> Result<Box<d
             let (preset, look) = style::take::<style::MouseStyle>(options)
                 .with_context(|| format!("style of widget {name:?}"))?;
             Box::new(mouse::MouseWidget::new(
-                preset.svg(),
+                &if look.svg.is_empty() {
+                    preset.svg().to_owned()
+                } else {
+                    look.svg.clone()
+                },
                 look,
                 parse_options(name, options)?,
             )?)
@@ -269,8 +274,16 @@ impl StaticLayer {
 pub trait Widget {
     /// Natural size in logical px, including room for glow.
     fn size(&self) -> (f32, f32);
+    /// How far the box reaches left of and above where the layout put it.
+    fn inset(&self) -> (f32, f32) {
+        (0.0, 0.0)
+    }
     /// Movable pieces (keys) by name, as x, y, width, height in logical px from the widget origin.
     fn parts(&self) -> Vec<(String, [f32; 4])> {
+        Vec::new()
+    }
+    /// Mouse buttons by name (`Mouse1`), as x, y, width, height from the widget origin.
+    fn buttons(&self) -> Vec<(String, [f32; 4])> {
         Vec::new()
     }
     /// Reacts to input; true if the widget needs a redraw.

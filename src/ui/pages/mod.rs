@@ -2,17 +2,22 @@
 
 mod about;
 mod arrange;
+mod cursor_page;
 mod fields;
+mod games;
 mod gradient;
 mod keys;
-mod layout;
 mod library;
+mod my_styles;
 mod placement;
 mod preview;
+mod pro;
 mod profiles;
+mod screen_view;
 mod settings;
 #[cfg(test)]
 mod shots;
+mod studio;
 mod styles;
 #[cfg(test)]
 mod tests;
@@ -37,6 +42,7 @@ enum Page {
     Home,
     Profiles,
     Styles,
+    Cursor,
     Settings,
     About,
 }
@@ -79,7 +85,15 @@ pub struct AppUi {
     /// Profile as of the last frame, and when it last changed.
     last_seen: Option<Value>,
     edited_at: Instant,
-    layout: layout::LayoutState,
+    shortcut_made: bool,
+    cursor_try: cursor_page::TryField,
+    /// Name box of the Cursor page's "Save preset".
+    cursor_name: String,
+    /// The screen being edited; `None` = the profile's main one.
+    screen_edit: Option<usize>,
+    /// Answer of the last update check: a newer version, `None` inside for "up to date".
+    update: Option<Result<Option<String>, String>>,
+    games: games::GamesState,
     arrange: arrange::ArrangeState,
     /// Profile editor tab: Widgets, Arrange or Placement.
     tab: usize,
@@ -116,7 +130,12 @@ impl AppUi {
             preview_error: None,
             last_seen: None,
             edited_at: Instant::now(),
-            layout: layout::LayoutState::default(),
+            shortcut_made: false,
+            cursor_try: Default::default(),
+            cursor_name: String::new(),
+            screen_edit: None,
+            update: None,
+            games: Default::default(),
             arrange: arrange::ArrangeState::default(),
             tab: 0,
             styles: styles::StylesState::default(),
@@ -202,7 +221,7 @@ impl AppUi {
                                         bottom: S6 as i8,
                                     })
                                     .show(ui, |ui| {
-                                        let max = if page == Page::Styles {
+                                        let max = if matches!(page, Page::Styles | Page::Cursor) {
                                             STYLES_WIDTH
                                         } else {
                                             PAGE_WIDTH
@@ -216,7 +235,8 @@ impl AppUi {
                                         }
                                         match page {
                                             Page::Home => self.library(ui, host),
-                                            Page::Styles => self.styles(ui),
+                                            Page::Styles => self.styles(ui, host),
+                                            Page::Cursor => self.cursor_page(ui, host),
                                             Page::Settings => self.settings(ui, host),
                                             _ => self.about(ui, host),
                                         }
@@ -253,6 +273,7 @@ impl AppUi {
                     for (page, code, label) in [
                         (Page::Home, icon::PROFILES, "Profiles"),
                         (Page::Styles, icon::STYLES, "Styles"),
+                        (Page::Cursor, icon::CURSOR, "Cursor"),
                     ] {
                         let selected = self.page == page || (page == Page::Home && in_editor);
                         let unsaved =
@@ -435,7 +456,23 @@ impl AppUi {
                     self.screen.on_result(result)
                 }
             }
-            (Command::Arrange(_), result) => self.arrange.on_result(result),
+            (Command::Arrange(profile), result) => {
+                if !self.styles.on_arranged(&profile, &result) {
+                    self.arrange.on_result(result)
+                }
+            }
+            (Command::ListGames, Ok(Reply::Games { games, running })) => {
+                self.games.games = games;
+                self.games.running = running;
+            }
+            (Command::SetGame { .. }, Ok(_)) => self.commands.push(Command::ListGames),
+            (Command::ListStyles, Ok(Reply::Styles(files))) => {
+                self.styles.on_files(files, &mut self.commands)
+            }
+            (Command::PickDrawing, Ok(Reply::Drawing(Some(svg)))) => self.styles.on_drawing(svg),
+            (Command::SaveStyle { .. } | Command::DeleteStyle(_) | Command::ImportStyle, Ok(_)) => {
+                self.commands.push(Command::ListStyles)
+            }
             (Command::Activate(name), Ok(_)) => {
                 self.page_error = None;
                 self.notice = Some(format!("\"{name}\" is now on the overlay."));
@@ -458,11 +495,25 @@ impl AppUi {
                 self.notice = Some(format!("Deleted \"{name}\"."));
             }
             (Command::SetHotkey(spec), result) => self.hotkey.on_result(&spec, result),
+            (Command::CheckUpdate, result) => {
+                self.update = Some(result.map(|reply| match reply {
+                    Reply::Update(version) => version,
+                    _ => None,
+                }))
+            }
+            (Command::RunUpdate, Err(e)) => self.update = Some(Err(e)),
+            (Command::CreateShortcut, result) => {
+                self.shortcut_made = result.is_ok();
+                self.page_error = result.err();
+            }
             (
                 Command::SetDisplay(_)
                 | Command::SetHideFromCapture(_)
                 | Command::SetShowWindowAtStart(_)
+                | Command::SetCursor(_)
+                | Command::StoreCursorPreset { .. }
                 | Command::SetStartWithWindows(_)
+                | Command::SetScreen { .. }
                 | Command::OpenProfilesFolder
                 | Command::OpenLogsFolder,
                 result,

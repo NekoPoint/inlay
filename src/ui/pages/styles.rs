@@ -6,14 +6,19 @@ use std::collections::HashMap;
 use egui::{Align, Color32, ColorImage, Layout, RichText, TextureHandle, TextureOptions, Ui};
 use serde_json::{Map, Value, json};
 
+use super::arrange::shared_opacity;
 use super::fields::form;
+use super::my_styles::{self, Chosen, StyleFile};
+use super::pro;
+use super::screen_view;
+use super::studio::{self, Studio};
 use super::{
     ACCENT, AppUi, BODY, DANGER, HEADING, ICON, MUTED, R_CONTROL, S2, S3, S4, S5, SMALL, STAGE,
-    card, glyph, hairline, icon, muted, page_header, primary, segmented, semibold, tile,
+    card, glyph, hairline, icon, muted, page_header, primary, segmented, semibold, tile, toggle,
 };
 use crate::profile::style::{KeyboardStyle, MouseStyle, Preset};
-use crate::ui::host::{Command, Outcome, Reply};
-use crate::ui::schema::FieldSpec;
+use crate::ui::host::{Command, HostView, Outcome, Reply};
+use crate::ui::schema::{FieldSpec, Forms};
 use crate::ui::tree;
 
 /// Keys on the keyboard cards: enough for shape and the held W, D and Shift of the sample input.
@@ -34,6 +39,16 @@ const INSPECTOR_WIDTH: f32 = 420.0;
 const TILE_MIN: f32 = 220.0;
 const STAGE_HEIGHT: f32 = 132.0;
 
+struct Board {
+    texture: TextureHandle,
+    /// Widget size and each key's rect from its top-left, logical px.
+    size: [f32; 2],
+    parts: Parts,
+}
+
+/// Key names with their rects.
+type Parts = Vec<(String, [f32; 4])>;
+
 #[derive(Default)]
 pub struct StylesState {
     /// The Mouse tab is open, not Keyboard.
@@ -42,10 +57,31 @@ pub struct StylesState {
     /// Card renders on their way, by `widget/style`.
     waiting: Vec<(String, Value)>,
     arrived: Vec<(String, Result<ColorImage, String>)>,
-    cards: HashMap<String, Result<TextureHandle, String>>,
+    /// The pro keyboard's drawing, waiting for a frame to upload it.
+    drawn: Option<(ColorImage, [f32; 2], Parts)>,
+    pub(super) cards: HashMap<String, Result<TextureHandle, String>>,
+    pub(super) files: Vec<StyleFile>,
+    /// The "Save as my style" box.
+    pub(super) name: String,
+    focused: bool,
+    /// Pro mode: keys and mouse buttons are set up one by one.
+    pub(super) pro: bool,
+    /// Keys picked on the pro keyboard.
+    pub(super) picked: Vec<String>,
+    button: usize,
+    /// The pro keyboard: what was asked for, and the drawing with where each key sits.
+    asked: Option<Value>,
+    board: Option<Board>,
+    /// The style editor, while it is open.
+    pub(super) studio: Option<Studio>,
 }
 
 impl StylesState {
+    #[cfg(test)]
+    pub(super) fn set_mouse(&mut self, mouse: bool) {
+        self.mouse = mouse;
+    }
+
     /// Takes the result of a card render; false when the render was not a card's.
     pub fn on_result(&mut self, profile: &Value, outcome: &Outcome) -> bool {
         let Some(i) = self.waiting.iter().position(|(_, p)| p == profile) else {
@@ -64,16 +100,85 @@ impl StylesState {
         true
     }
 
-    fn request(&mut self, commands: &mut Vec<Command>) {
-        if std::mem::replace(&mut self.requested, true) {
-            return;
-        }
-        let hidden: Vec<String> = crate::widgets::keyboard::layout_info(Default::default())
+    pub(super) fn card_hidden_keys() -> Vec<String> {
+        crate::widgets::keyboard::layout_info(Default::default())
             .keys
             .into_iter()
             .map(|k| k.name)
             .filter(|name| !CARD_KEYS.contains(&name.as_str()))
-            .collect();
+            .collect()
+    }
+
+    /// Takes the drawing of the pro keyboard; false when the render was not ours.
+    pub fn on_arranged(&mut self, profile: &Value, outcome: &Outcome) -> bool {
+        if self.asked.as_ref() != Some(profile) {
+            return false;
+        }
+        if let Ok(Reply::Arranged { image, placements }) = outcome
+            && let Some(widget) = placements.first()
+        {
+            let size = [image.width() as usize, image.height() as usize];
+            let image = ColorImage::from_rgba_premultiplied(size, image.data());
+            let [_, _, w, h] = widget.rect;
+            let targets = if widget.parts.is_empty() {
+                &widget.buttons
+            } else {
+                &widget.parts
+            };
+            self.drawn = Some((image, [w, h], targets.clone()));
+        }
+        true
+    }
+
+    /// Asks for one render into `cards[key]`; false while the previous one is on its way.
+    pub(super) fn render(
+        &mut self,
+        key: &str,
+        profile: Value,
+        commands: &mut Vec<Command>,
+    ) -> bool {
+        if self.waiting.iter().any(|(k, _)| k == key) {
+            return false;
+        }
+        self.waiting.push((key.to_owned(), profile.clone()));
+        commands.push(Command::Render {
+            profile,
+            sample: true,
+        });
+        true
+    }
+
+    /// An SVG the user picked for the mouse being edited.
+    pub fn on_drawing(&mut self, svg: String) {
+        if let Some(studio) = &mut self.studio {
+            studio.node.insert("svg".into(), svg.into());
+        }
+    }
+
+    /// The style files arrived: draw a card for each new or changed one.
+    pub fn on_files(&mut self, files: Vec<StyleFile>, commands: &mut Vec<Command>) {
+        for (name, file) in &files {
+            let Ok(file) = file else { continue };
+            let key = my_styles::card_key(name, file);
+            if self.cards.contains_key(&key) || self.waiting.iter().any(|(k, _)| *k == key) {
+                continue;
+            }
+            let profile = my_styles::card_profile(file);
+            self.waiting.push((key, profile.clone()));
+            commands.push(Command::Render {
+                profile,
+                sample: true,
+            });
+        }
+        self.files = files;
+    }
+
+    fn request(&mut self, commands: &mut Vec<Command>) {
+        if std::mem::replace(&mut self.requested, true) {
+            return;
+        }
+        commands.push(Command::ListStyles);
+        let hidden = Self::card_hidden_keys();
         let mut add = |widget: &str, style: &str, extra: Value| {
             let mut node = json!({ "widget": widget, "style": style });
             if let (Some(node), Value::Object(extra)) = (node.as_object_mut(), extra) {
@@ -111,8 +216,14 @@ impl StylesState {
 }
 
 impl AppUi {
-    pub(super) fn styles(&mut self, ui: &mut Ui) {
+    pub(super) fn styles(&mut self, ui: &mut Ui, host: &HostView) {
         self.styles.request(&mut self.commands);
+        // A style file may have been edited while the window was in the background.
+        let focused = ui.input(|i| i.focused);
+        if focused && !std::mem::replace(&mut self.styles.focused, focused) {
+            self.commands.push(Command::ListStyles);
+        }
+        self.styles.focused = focused;
         self.styles.upload(ui);
         let Some(mut profile) = self.profile.take() else {
             page_header(ui, "Styles", |_| {});
@@ -123,56 +234,299 @@ impl AppUi {
         };
 
         let dirty = self.dirty_with(&profile);
+        let (mut save, mut discard) = (false, false);
         let name = self.selected.clone().unwrap_or_default();
         page_header(ui, "Styles", |ui| {
             if dirty {
-                if ui.add(primary("Save")).clicked() {
-                    self.profile = Some(profile.clone());
-                    self.save();
-                }
-                if ui.button("Discard").clicked() {
-                    profile = self.saved.clone();
-                }
+                save = ui.add(primary("Save")).clicked();
+                discard = ui.button("Discard").clicked();
                 ui.label(muted("Unsaved · showing on the overlay").size(SMALL));
             } else {
                 ui.label(muted(format!("Profile \"{name}\"")).size(SMALL));
             }
         });
 
-        let keyboard = current::<KeyboardStyle>(&profile, "keyboard").map(|p| p.name());
-        let mouse = current::<MouseStyle>(&profile, "mouse").map(|p| p.name());
-        let tab = |kind: &str, style: Option<&str>| match style {
+        let monitor = screen_view::bar(ui, &mut self.screen_edit, &mut profile, host);
+        let before = screen_view::needs_view(&profile, monitor)
+            .then(|| screen_view::view(&profile, monitor));
+        let mut view = before.clone();
+        self.styles_body(ui, view.as_mut().unwrap_or(&mut profile));
+        if let (Some(before), Some(after)) = (before, view) {
+            screen_view::merge(&mut profile, monitor, &before, &after);
+        }
+        if discard {
+            profile = self.saved.clone();
+        }
+        self.profile = Some(profile);
+        if save {
+            self.save();
+        }
+    }
+
+    fn styles_body(&mut self, ui: &mut Ui, profile: &mut Value) {
+        if let Some(mut editor) = self.styles.studio.take() {
+            let widget = if editor.node.get("widget").and_then(Value::as_str) == Some("mouse") {
+                "mouse"
+            } else {
+                "keyboard"
+            };
+            let style = editor.node.get("style").cloned().unwrap_or_default();
+            let look = if widget == "mouse" {
+                preset_look::<MouseStyle>(style)
+            } else {
+                preset_look::<KeyboardStyle>(style)
+            };
+            let specs = self.forms.style(widget).unwrap_or_default();
+            if studio::show(
+                ui,
+                &mut editor,
+                &mut self.styles,
+                profile,
+                specs,
+                &look,
+                &mut self.commands,
+            ) {
+                self.styles.studio = Some(editor);
+            }
+            return;
+        }
+
+        let files = &self.styles.files;
+        let keyboard =
+            label::<KeyboardStyle>(profile, "keyboard", files, self.forms.style("keyboard"));
+        let mouse = label::<MouseStyle>(profile, "mouse", files, self.forms.style("mouse"));
+        let tab = |kind: &str, style: Option<String>| match style {
             Some(style) => format!("{kind} · {style}"),
             None => kind.to_owned(),
         };
         let mut index = usize::from(self.styles.mouse);
-        if segmented(
-            ui,
-            &mut index,
-            &[&tab("Keyboard", keyboard), &tab("Mouse", mouse)],
-        ) {
-            self.styles.mouse = index == 1;
-        }
+        ui.horizontal_wrapped(|ui| {
+            if segmented(
+                ui,
+                &mut index,
+                &[&tab("Keyboard", keyboard), &tab("Mouse", mouse)],
+            ) {
+                self.styles.mouse = index == 1;
+            }
+            ui.add_space(S4);
+            ui.add(toggle(&mut self.styles.pro))
+                .on_hover_text("Set up every key and mouse button on its own");
+            ui.label("Pro mode");
+            ui.add_space(S4);
+            opacity(ui, profile);
+        });
         ui.add_space(S4);
 
-        let cards = &self.styles.cards;
-        if self.styles.mouse {
-            section::<MouseStyle>(ui, cards, &mut profile, "mouse", self.forms.style("mouse"));
+        let (state, commands) = (&mut self.styles, &mut self.commands);
+        if state.mouse {
+            section::<MouseStyle>(ui, state, profile, "mouse", &self.forms, commands);
         } else {
-            section::<KeyboardStyle>(
-                ui,
-                cards,
-                &mut profile,
-                "keyboard",
-                self.forms.style("keyboard"),
-            );
+            section::<KeyboardStyle>(ui, state, profile, "keyboard", &self.forms, commands);
         }
-        self.profile = Some(profile);
     }
 
     fn dirty_with(&self, profile: &Value) -> bool {
         *profile != self.saved
     }
+}
+
+/// How solid the keyboard and the mouse are, each on its own.
+fn opacity(ui: &mut Ui, profile: &mut Value) {
+    let shared = shared_opacity(profile);
+    for (widget, label) in [("keyboard", "Keyboard opacity"), ("mouse", "Mouse opacity")] {
+        let Some(node) = first(&profile["layout"], widget) else {
+            continue;
+        };
+        let own = node.get("opacity").and_then(Value::as_f64);
+        let mut percent = (own.unwrap_or(shared) * 100.0).round() as u32;
+        ui.add_space(S3);
+        ui.label(label);
+        let slider = egui::Slider::new(&mut percent, 10..=100).suffix("%");
+        if ui
+            .add(slider)
+            .on_hover_text("100 % = nothing shows through")
+            .changed()
+        {
+            each(&mut profile["layout"], widget, &mut |node| {
+                node.insert("opacity".into(), (f64::from(percent) / 100.0).into());
+            });
+        }
+    }
+}
+
+/// The chosen card's name, for the tab.
+fn label<P: Preset>(
+    profile: &Value,
+    widget: &str,
+    files: &[StyleFile],
+    specs: Option<&[FieldSpec]>,
+) -> Option<String> {
+    let preset = current::<P>(profile, widget)?;
+    let node = first(&profile["layout"], widget)?;
+    Some(
+        match my_styles::chosen::<P>(node, files, specs.unwrap_or_default()) {
+            Chosen::Preset => preset.name().to_owned(),
+            Chosen::Mine(name) => name,
+            Chosen::Custom => "Custom".to_owned(),
+        },
+    )
+}
+
+/// The profile's own widget drawn large; in the keyboard's case, keys are picked by clicking them.
+fn board(
+    ui: &mut Ui,
+    state: &mut StylesState,
+    node: &Map<String, Value>,
+    widget: &str,
+    commands: &mut Vec<Command>,
+) {
+    // Drawn large and shrunk to fit, so it stays crisp.
+    // At full size and solid, whatever the widget's own settings.
+    let mut node = node.clone();
+    node.remove("size");
+    node.remove("opacity");
+    let preview = json!({ "opacity": 1.0, "scale": 2.0, "layout": { "row": [node] } });
+    if state.asked.as_ref() != Some(&preview) {
+        state.asked = Some(preview.clone());
+        commands.push(Command::Arrange(preview));
+    }
+    if let Some((image, size, parts)) = state.drawn.take() {
+        let texture = ui
+            .ctx()
+            .load_texture("style-board", image, TextureOptions::LINEAR);
+        state.board = Some(Board {
+            texture,
+            size,
+            parts,
+        });
+    }
+    let Some(board) = &state.board else {
+        ui.spinner();
+        return;
+    };
+    let width = ui.available_width();
+    let k = ((width - S4) / board.size[0])
+        .min(420.0 / board.size[1])
+        .min(1.4);
+    let height = board.size[1] * k + S4;
+    let (area, response) = ui.allocate_exact_size(egui::vec2(width, height), egui::Sense::click());
+    ui.painter().rect_filled(area, R_CONTROL, STAGE);
+    let at = egui::Rect::from_center_size(
+        area.center(),
+        egui::vec2(board.size[0] * k, board.size[1] * k),
+    );
+    egui::Image::new(&board.texture).paint_at(ui, at);
+    let rect_of = |[x, y, w, h]: [f32; 4]| {
+        egui::Rect::from_min_size(at.min + egui::vec2(x, y) * k, egui::vec2(w, h) * k)
+    };
+    if widget == "mouse" {
+        // Later shapes sit on top: the wheel wins over the buttons around it.
+        let hit = |p| {
+            board
+                .parts
+                .iter()
+                .filter(|(_, r)| rect_of(*r).contains(p))
+                .min_by(|a, b| (a.1[2] * a.1[3]).total_cmp(&(b.1[2] * b.1[3])))
+        };
+        let number = |name: &str| -> Option<usize> {
+            name.strip_prefix("Mouse")?
+                .parse::<usize>()
+                .ok()?
+                .checked_sub(1)
+        };
+        if let Some((_, r)) = board
+            .parts
+            .iter()
+            .find(|(n, _)| number(n) == Some(state.button))
+        {
+            ui.painter().rect_stroke(
+                rect_of(*r),
+                3,
+                egui::Stroke::new(1.5, ACCENT),
+                egui::epaint::StrokeKind::Outside,
+            );
+        }
+        if response.clicked()
+            && let Some(i) = response
+                .interact_pointer_pos()
+                .and_then(hit)
+                .and_then(|(name, _)| number(name))
+        {
+            state.button = i;
+        }
+        ui.label(muted("Click a button on the mouse, or pick it on the right.").size(SMALL));
+        return;
+    }
+    for (name, r) in &board.parts {
+        if state.picked.contains(name) {
+            ui.painter().rect_stroke(
+                rect_of(*r),
+                3,
+                egui::Stroke::new(2.0, ACCENT),
+                egui::epaint::StrokeKind::Outside,
+            );
+        }
+    }
+    if response.clicked()
+        && let Some(p) = response.interact_pointer_pos()
+    {
+        let hit = board
+            .parts
+            .iter()
+            .rev()
+            .find(|(_, r)| rect_of(*r).contains(p));
+        let shift = ui.input(|i| i.modifiers.shift);
+        match hit {
+            Some((name, _)) if shift => match state.picked.iter().position(|k| k == name) {
+                Some(i) => {
+                    state.picked.remove(i);
+                }
+                None => state.picked.push(name.clone()),
+            },
+            Some((name, _)) => state.picked = vec![name.clone()],
+            None => state.picked.clear(),
+        }
+    }
+    ui.add_space(S2);
+    ui.label(muted("Click a key; Shift-click adds more. Or take a whole group:").size(SMALL));
+    ui.horizontal_wrapped(|ui| {
+        for group in super::keys::GROUPS {
+            let names: Vec<String> = board
+                .parts
+                .iter()
+                .map(|(n, _)| n)
+                .filter(|n| super::keys::group(n) == group)
+                .cloned()
+                .collect();
+            if !names.is_empty() && ui.button(group).clicked() {
+                state.picked = names;
+            }
+        }
+        if ui.button("All").clicked() {
+            state.picked = board.parts.iter().map(|(n, _)| n.clone()).collect();
+        }
+        if ui.button("None").clicked() {
+            state.picked.clear();
+        }
+    });
+    ui.add_space(S3);
+}
+
+/// Every option of the preset named `style`, for the form's starting values.
+fn preset_look<P: Preset>(style: Value) -> Value {
+    let preset: P = serde_json::from_value(style).unwrap_or_default();
+    serde_json::to_value(preset.look()).unwrap_or_default()
+}
+
+/// The option list with `look`'s values as the defaults.
+pub(super) fn with_defaults(specs: &[FieldSpec], look: &Value) -> Vec<FieldSpec> {
+    specs
+        .iter()
+        .map(|s| FieldSpec {
+            default: look.get(&s.key).cloned(),
+            ..s.clone()
+        })
+        .collect()
 }
 
 fn current<P: Preset>(profile: &Value, widget: &str) -> Option<P> {
@@ -187,11 +541,13 @@ fn current<P: Preset>(profile: &Value, widget: &str) -> Option<P> {
 /// The gallery of `P`'s looks, with the inspector for the current one beside it.
 fn section<P: Preset>(
     ui: &mut Ui,
-    cards: &HashMap<String, Result<TextureHandle, String>>,
+    state: &mut StylesState,
     profile: &mut Value,
     widget: &str,
-    specs: Option<&[FieldSpec]>,
+    forms: &Forms,
+    commands: &mut Vec<Command>,
 ) {
+    let specs = forms.style(widget);
     let Some(current) = current::<P>(profile, widget) else {
         card(ui, "", |ui| {
             ui.label(muted(format!(
@@ -214,52 +570,110 @@ fn section<P: Preset>(
         .floor()
         .clamp(1.0, 3.0) as usize;
 
+    let chosen = my_styles::chosen::<P>(&node, &state.files, specs.unwrap_or_default());
+    let preset_chosen = chosen == Chosen::Preset;
+    // The gallery and the panel both read it.
+    let chosen_look = chosen.clone();
     let mut picked = None;
+    let pro_mode = state.pro;
+    let node_before = node.clone();
+    let picked_keys = state.picked.clone();
+    let shown_button = state.button;
+    let mut button = state.button;
     let mut gallery = |ui: &mut Ui| {
         ui.set_width(gallery_width);
-        for row in P::ALL.chunks(columns) {
+        // Pro mode shows your own widget large in place of the cards.
+        if pro_mode {
+            board(ui, state, &node_before, widget, commands);
+        }
+        for row in P::ALL
+            .chunks(columns)
+            .take(if pro_mode { 0 } else { usize::MAX })
+        {
             ui.columns(columns, |cols| {
                 for (col, p) in cols.iter_mut().zip(row) {
-                    let image = cards.get(&format!("{widget}/{}", id(*p)));
-                    if style_tile(col, *p == current, p.name(), p.about(), image) {
+                    let image = state.cards.get(&format!("{widget}/{}", id(*p)));
+                    let selected = preset_chosen && *p == current;
+                    if style_tile(col, selected, p.name(), p.about(), image) {
                         picked = Some(*p);
                     }
                 }
             });
             ui.add_space(S3 - S2);
         }
+        if let Some(specs) = specs {
+            my_styles::section(
+                ui, state, profile, widget, specs, columns, commands, &chosen,
+            );
+        }
     };
     let before = node.clone();
+    let mut side_panel = |ui: &mut Ui, node: &mut Map<String, Value>| {
+        let mut table = Value::Object(std::mem::take(node));
+        if pro_mode && widget == "mouse" {
+            card(ui, "", |ui| {
+                pro::button_form(ui, &mut table, &mut button, forms)
+            });
+        } else if pro_mode && let Some(first) = picked_keys.last() {
+            card(ui, "", |ui| {
+                let title = match picked_keys.len() {
+                    1 => first.clone(),
+                    n => format!("{n} keys"),
+                };
+                ui.label(semibold(title, HEADING + 3.0));
+                ui.add_space(S2);
+                pro::key_form(ui, &mut table, first, &picked_keys, forms);
+            });
+        } else {
+            if let Value::Object(map) = &mut table {
+                inspector(ui, current, &chosen_look, specs, map);
+            }
+        }
+        if let Value::Object(map) = table {
+            *node = map;
+        }
+    };
     if side {
         ui.horizontal_top(|ui| {
             ui.spacing_mut().item_spacing.x = S5;
             ui.vertical(&mut gallery);
             ui.vertical(|ui| {
                 ui.set_width(INSPECTOR_WIDTH);
-                inspector(ui, current, specs, &mut node);
+                side_panel(ui, &mut node);
             });
         });
     } else {
         ui.vertical(&mut gallery);
         ui.add_space(S3);
-        inspector(ui, current, specs, &mut node);
+        side_panel(ui, &mut node);
+    }
+    // A click on the picture already wrote `state.button`; otherwise the list's choice stands.
+    if button != shown_button {
+        state.button = button;
     }
 
     let Some(specs) = specs else { return };
-    if let Some(p) = picked.filter(|p| *p != current) {
+    if let Some(p) = picked.filter(|p| *p != current || !preset_chosen) {
         // A new style starts clean: the old fine-tuning was made for another look.
+        let style = id(p);
         each(&mut profile["layout"], widget, &mut |node| {
-            node.insert("style".to_owned(), Value::String(id(p)));
-            for spec in specs {
-                node.remove(&spec.key);
+            node.insert("style".to_owned(), Value::String(style.clone()));
+            // This one is a particular board: show it as that board.
+            if style == "tangerine" {
+                node.insert("preset".to_owned(), "compact".into());
+                node.remove("hidden_keys");
+                node.remove("key_offsets");
+            }
+            for key in specs.iter().map(|s| s.key.as_str()).chain(my_styles::DRAWN) {
+                node.remove(key);
             }
         });
     } else if node != before {
         each(&mut profile["layout"], widget, &mut |other| {
-            for spec in specs {
-                match node.get(&spec.key) {
-                    Some(v) => other.insert(spec.key.clone(), v.clone()),
-                    None => other.remove(&spec.key),
+            for key in specs.iter().map(|s| s.key.as_str()).chain(my_styles::DRAWN) {
+                match node.get(key) {
+                    Some(v) => other.insert(key.to_owned(), v.clone()),
+                    None => other.remove(key),
                 };
             }
         });
@@ -270,26 +684,32 @@ fn section<P: Preset>(
 fn inspector<P: Preset>(
     ui: &mut Ui,
     current: P,
+    chosen: &Chosen,
     specs: Option<&[FieldSpec]>,
     node: &mut Map<String, Value>,
 ) {
     card(ui, "", |ui| {
         ui.spacing_mut().combo_width = 140.0;
         ui.spacing_mut().slider_width = 90.0;
-        ui.label(semibold(current.name(), HEADING + 3.0));
-        ui.label(muted(current.about()).size(SMALL));
+        let (title, about) = match chosen {
+            Chosen::Preset => (current.name(), current.about().to_owned()),
+            Chosen::Mine(name) => (
+                name.as_str(),
+                format!("Your style, from {}.", current.name()),
+            ),
+            Chosen::Custom => (
+                "Custom",
+                "A look that isn't saved as a style yet.".to_owned(),
+            ),
+        };
+        ui.label(semibold(title, HEADING + 3.0));
+        ui.label(muted(about).size(SMALL));
         let Some(specs) = specs else { return };
         ui.add_space(S2);
         hairline(ui);
         ui.add_space(S3);
         let look = serde_json::to_value(current.look()).unwrap_or_default();
-        let specs: Vec<FieldSpec> = specs
-            .iter()
-            .map(|s| FieldSpec {
-                default: look.get(&s.key).cloned(),
-                ..s.clone()
-            })
-            .collect();
+        let specs = with_defaults(specs, &look);
         let widget = node
             .get("widget")
             .and_then(Value::as_str)
@@ -302,7 +722,7 @@ fn inspector<P: Preset>(
 }
 
 /// A style card; true when clicked.
-fn style_tile(
+pub(super) fn style_tile(
     ui: &mut Ui,
     selected: bool,
     name: &str,
@@ -380,14 +800,14 @@ fn id(preset: impl Preset) -> String {
         .unwrap_or_default()
 }
 
-fn first<'a>(node: &'a Value, widget: &str) -> Option<&'a Map<String, Value>> {
+pub(super) fn first<'a>(node: &'a Value, widget: &str) -> Option<&'a Map<String, Value>> {
     if node["widget"] == widget {
         return node.as_object();
     }
     tree::children(node)?.iter().find_map(|c| first(c, widget))
 }
 
-fn each(node: &mut Value, widget: &str, f: &mut impl FnMut(&mut Map<String, Value>)) {
+pub(super) fn each(node: &mut Value, widget: &str, f: &mut impl FnMut(&mut Map<String, Value>)) {
     if node["widget"] == widget {
         if let Some(map) = node.as_object_mut() {
             f(map);

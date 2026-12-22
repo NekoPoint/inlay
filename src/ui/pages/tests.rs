@@ -19,6 +19,10 @@ pub(super) fn host(profiles: &[&str]) -> HostView {
         obs_url: Some("http://127.0.0.1:7381/".into()),
         show_window_at_start: false,
         start_with_windows: false,
+        screens: Default::default(),
+        main_monitor: 0,
+        cursor: Default::default(),
+        cursor_presets: Default::default(),
     }
 }
 
@@ -205,6 +209,7 @@ fn every_page_draws() {
         Page::Home,
         Page::Profiles,
         Page::Styles,
+        Page::Cursor,
         Page::Settings,
         Page::About,
     ] {
@@ -261,7 +266,12 @@ fn a_style_card_restyles_the_working_copy() {
         .iter()
         .filter(|c| matches!(c, Command::Render { .. }))
         .count();
-    assert_eq!(renders, 12, "a card per style");
+    use crate::profile::style::{KeyboardStyle, MouseStyle, Preset};
+    assert_eq!(
+        renders,
+        KeyboardStyle::ALL.len() + MouseStyle::ALL.len(),
+        "a card per style"
+    );
 
     let style = |state: &AppUi, i: usize| {
         let layout = &state.profile.as_ref().unwrap()["layout"]["column"][1]["row"][i];

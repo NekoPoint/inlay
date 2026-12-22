@@ -1,9 +1,12 @@
 //! App files next to `profiles/`: `settings.toml` (user-edited) and `state.toml` (written by the app).
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
+
+use crate::cursor_style::CursorEffects;
 
 const SETTINGS_FILE: &str = "settings.toml";
 const STATE_FILE: &str = "state.toml";
@@ -78,6 +81,17 @@ pub struct State {
     pub output: Output,
     /// Keep the on-screen overlay out of screenshots and recordings.
     pub hide_from_capture: bool,
+    /// Other monitors that show the overlay too: monitor index → profile name.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub screens: BTreeMap<String, String>,
+    /// A broken or older table mustn't cost the rest of the file.
+    #[serde(deserialize_with = "lenient")]
+    pub cursor: CursorEffects,
+}
+
+fn lenient<'de, D: serde::Deserializer<'de>>(de: D) -> Result<CursorEffects, D::Error> {
+    let value = toml::Value::deserialize(de)?;
+    Ok(value.try_into().unwrap_or_default())
 }
 
 /// Where the overlay shows while it isn't hidden.
@@ -200,6 +214,8 @@ mod tests {
         State {
             last_profile: Some("fps.toml".into()),
             output: Output::Obs,
+            screens: BTreeMap::from([("1".into(), "fps".into())]),
+            cursor: CursorEffects::presets()[0].1,
             ..State::default()
         }
         .save(&dir)
@@ -207,6 +223,8 @@ mod tests {
         let state = State::load(&dir);
         assert_eq!(state.last_profile.as_deref(), Some("fps.toml"));
         assert_eq!(state.output, Output::Obs);
+        assert_eq!(state.screens["1"], "fps");
+        assert_eq!(state.cursor, CursorEffects::presets()[0].1);
         let old: State = toml::from_str(
             "output = \"window\"
 window_size = [640, 360]
@@ -219,6 +237,14 @@ window_size = [640, 360]
             "the old capture window maps to OBS"
         );
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn an_older_cursor_table_keeps_the_rest_of_the_state() {
+        let old = "last_profile = \"a.toml\"\n[cursor]\nclicks = true\nsize = 70\n";
+        let state: State = toml::from_str(old).unwrap();
+        assert_eq!(state.last_profile.as_deref(), Some("a.toml"));
+        assert_eq!(state.cursor, CursorEffects::default());
     }
 
     #[test]

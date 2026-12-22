@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300">
+<!-- Top view of a flat travel mouse, about 59 x 107 mm: one smooth shell, the buttons only split down the middle. -->
+<path fill="#808080" stroke="none" d="M 100 14 C 145 14 175 48 175 100 V 198 C 175 251 143 286 100 286 C 57 286 25 251 25 198 V 100 C 25 48 55 14 100 14 Z"/>
+<path id="Mouse1" fill="#808080" stroke="none" d="M 100 14 C 55 14 25 48 25 100 V 126 C 45 140 72 146 100 146 Z"/>
+<path id="Mouse2" fill="#808080" stroke="none" d="M 100 14 C 145 14 175 48 175 100 V 126 C 155 140 128 146 100 146 Z"/>
+<g id="Accent">
+<path fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" d="M 100 16 V 46 M 100 106 V 144"/>
+<rect fill="#808080" x="87" y="46" width="26" height="60" rx="13"/>
+</g>
+<rect id="Mouse3" fill="#808080" stroke="#fff" stroke-width="2" x="92" y="54" width="16" height="44" rx="8"/>
+<path fill="none" stroke="#fff" stroke-width="3" d="M 100 14 C 145 14 175 48 175 100 V 198 C 175 251 143 286 100 286 C 57 286 25 251 25 198 V 100 C 25 48 55 14 100 14 Z"/>
+<rect id="Mouse5" fill="#808080" stroke="#fff" stroke-width="2" x="16" y="126" width="8" height="34" rx="4"/>
+<rect id="Mouse4" fill="#808080" stroke="#fff" stroke-width="2" x="16" y="166" width="8" height="34" rx="4"/>
+<g id="MouseScrollUp"><path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M 95.5 68 L 100 63.5 L 104.5 68"/></g>
+<g id="MouseScrollDown"><path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M 95.5 84 L 100 88.5 L 104.5 84"/></g>
+</svg>

@@ -26,6 +26,10 @@ pub struct HostView {
     pub show_window_at_start: bool,
     /// A Windows startup entry runs this exe.
     pub start_with_windows: bool,
+    pub screens: std::collections::BTreeMap<String, String>,
+    pub main_monitor: usize,
+    pub cursor: crate::cursor_style::CursorEffects,
+    pub cursor_presets: crate::cursor_style::Saved,
 }
 
 #[derive(Debug, Clone)]
@@ -68,7 +72,45 @@ pub enum Command {
     SetDisplay(Display),
     SetHideFromCapture(bool),
     SetShowWindowAtStart(bool),
+    SetCursor(crate::cursor_style::CursorEffects),
+    /// Save a cursor preset under this name, or delete it with `None`.
+    StoreCursorPreset {
+        name: String,
+        effects: Option<crate::cursor_style::CursorEffects>,
+    },
     SetStartWithWindows(bool),
+    SetScreen {
+        monitor: usize,
+        profile: Option<String>,
+    },
+    CreateShortcut,
+    /// Ask GitHub for a newer release.
+    CheckUpdate,
+    /// Start `inlay-update.exe` and quit, so it can replace the program.
+    RunUpdate,
+    /// Read `games.toml` and the running apps.
+    ListGames,
+    /// Give `exe` this profile, or none.
+    SetGame {
+        exe: String,
+        profile: Option<String>,
+    },
+    /// Read every file in `styles/`.
+    ListStyles,
+    /// Write `styles/<name>.toml`.
+    SaveStyle {
+        name: String,
+        node: Value,
+    },
+    DeleteStyle(String),
+    EditStyle(String),
+    OpenStylesFolder,
+    /// Pick a CSS file and add it to `styles/`.
+    ImportStyle,
+    /// Pick an SVG mouse drawing.
+    PickDrawing,
+    /// Put the preset's mouse drawing into `styles/` to start from.
+    ExportDrawing(String),
     OpenProfilesFolder,
     OpenLogsFolder,
 }
@@ -77,6 +119,16 @@ pub enum Command {
 pub enum Reply {
     Done,
     Profile(Value),
+    /// The newer version, if there is one.
+    Update(Option<String>),
+    Games {
+        games: crate::games::Games,
+        running: Vec<String>,
+    },
+    /// The picked SVG; `None` if the dialog was closed.
+    Drawing(Option<String>),
+    /// Style files by name, parsed or with why not.
+    Styles(Vec<(String, Result<Value, String>)>),
     Image(Pixmap),
     Arranged {
         image: Pixmap,

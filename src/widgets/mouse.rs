@@ -9,7 +9,7 @@ use tiny_skia::{FillRule, Mask, Paint, PathBuilder, Rect, Transform};
 
 use super::{Canvas, Widget};
 use crate::input::{InputEvent, MouseButton};
-use crate::profile::style::MouseLook;
+use crate::profile::style::{MouseLook, Rgba};
 use crate::render::glow::{GlowCache, Sprite};
 use crate::render::svg::{self, SvgShape};
 
@@ -82,17 +82,22 @@ impl MouseWidget {
             .shapes
             .into_iter()
             .map(|mut shape| {
+                // Parts in the `Painted` group (shading, texture) keep the drawing's own paint.
+                let painted = shape.has_id("Painted");
                 let accent = shape.has_id("Accent");
                 let (line, fill) = if accent {
                     (look.accent_color, look.accent_color)
                 } else {
                     (look.outline_color, look.body_color)
                 };
-                if let Some((color, _)) = &mut shape.stroke {
-                    *color = line.color(1.0);
-                }
-                if let Some(color) = &mut shape.fill {
-                    *color = fill.color(1.0);
+                if !painted {
+                    if let Some((color, _)) = &mut shape.stroke {
+                        *color = line.color(1.0);
+                    }
+                    // A gradient outside `Painted` takes the look's color too.
+                    if shape.fill.is_some() || shape.gradient.take().is_some() {
+                        shape.fill = Some(fill.color(1.0));
+                    }
                 }
                 let role = if shape.has_id("MouseScrollUp") {
                     Role::Scroll(SCROLL_UP)
@@ -103,6 +108,17 @@ impl MouseWidget {
                 } else {
                     Role::Static
                 };
+                if let (Role::Button(i), false) = (&role, painted)
+                    && let Some(own) = look.buttons.get(BUTTONS[*i].0)
+                {
+                    if let (Some(color), Some(fill)) = (own.body_color, &mut shape.fill) {
+                        *fill = color.color(1.0);
+                    }
+                    if let (Some(color), Some((stroke, _))) = (own.outline_color, &mut shape.stroke)
+                    {
+                        *stroke = color.color(1.0);
+                    }
+                }
                 (shape, role)
             })
             .collect();
@@ -183,6 +199,18 @@ impl MouseWidget {
         }
     }
 
+    /// Pressed color, release color and glow of `button`: its own, else the mouse's.
+    fn button_look(&self, button: usize) -> (Rgba, Rgba, f32) {
+        let own = self.look.buttons.get(BUTTONS[button].0);
+        (
+            own.and_then(|o| o.pressed_color)
+                .unwrap_or(self.look.pressed_color),
+            own.and_then(|o| o.released_color)
+                .unwrap_or(self.look.released_color),
+            own.and_then(|o| o.glow).unwrap_or(self.look.glow),
+        )
+    }
+
     fn glow_sprite(&self, button: usize, scale: f32) -> Sprite {
         let parts: Vec<&SvgShape> = self
             .shapes
@@ -192,7 +220,7 @@ impl MouseWidget {
             .collect();
         svg::glow_sprite(
             &parts,
-            self.look.pressed_color.rgb3(),
+            self.button_look(button).0.rgb3(),
             GLOW_STD_DEV,
             self.unit,
             scale,
@@ -203,6 +231,23 @@ impl MouseWidget {
 impl Widget for MouseWidget {
     fn size(&self) -> (f32, f32) {
         self.size
+    }
+
+    fn buttons(&self) -> Vec<(String, [f32; 4])> {
+        BUTTONS
+            .iter()
+            .enumerate()
+            .filter_map(|(i, (name, _))| {
+                let bounds = self
+                    .shapes
+                    .iter()
+                    .filter(|(_, r)| matches!(r, Role::Button(b) if *b == i))
+                    .map(|(s, _)| s.path.bounds())
+                    .reduce(|a, b| a.join(&b).unwrap_or(a))?;
+                let rect = [bounds.left(), bounds.top(), bounds.width(), bounds.height()];
+                Some(((*name).to_owned(), rect))
+            })
+            .collect()
     }
 
     fn on_input(&mut self, event: &InputEvent, now: Instant) -> bool {
@@ -260,18 +305,15 @@ impl Widget for MouseWidget {
                     if b == MIDDLE {
                         self.draw_scroll_halves(canvas, shape, ts, now);
                     }
+                    let (pressed, released, glow_strength) = self.button_look(b);
                     let fill = match self.buttons[b] {
                         ButtonState::Idle => None,
                         ButtonState::Held => {
-                            if self.look.glow > 0.0 {
+                            if glow_strength > 0.0 {
                                 let (layer, glow) = canvas.highlight_and_glow();
                                 // The SVG is part of the key: two styles can share a color.
                                 let sprite = glow.sprite(
-                                    &format!(
-                                        "mouse-glow-{b}-{:?}-{}",
-                                        self.look.pressed_color.rgb3(),
-                                        self.size.1
-                                    ),
+                                    &format!("mouse-glow-{b}-{:?}-{}", pressed.rgb3(), self.size.1),
                                     s,
                                     || self.glow_sprite(b, s),
                                 );
@@ -280,14 +322,14 @@ impl Widget for MouseWidget {
                                     sprite,
                                     origin.0 * s,
                                     origin.1 * s,
-                                    self.look.glow,
+                                    glow_strength,
                                 );
                             }
-                            Some(self.look.pressed_color.color(1.0))
+                            Some(pressed.color(1.0))
                         }
                         ButtonState::Released(t) => {
                             let p = progress(now, t, RELEASE_FADE);
-                            (p < 1.0).then(|| self.look.released_color.color(1.0 - p))
+                            (p < 1.0).then(|| released.color(1.0 - p))
                         }
                     };
                     if let Some(fill) = fill {

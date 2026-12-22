@@ -1,13 +1,18 @@
 //! SVG via usvg, flattened to logical-px shapes tagged with element/group ids so widgets can restyle parts.
 
 use anyhow::{Context, Result};
-use tiny_skia::{Color, FillRule, LineCap, LineJoin, Mask, Paint, Path, Pixmap, Stroke, Transform};
+use tiny_skia::{
+    Color, FillRule, GradientStop, LineCap, LineJoin, LinearGradient, Mask, Paint, Path, Pixmap,
+    Point, RadialGradient, Shader, SpreadMode, Stroke, Transform,
+};
 
 use super::glow::{Sprite, blur_into_svg_glow};
 
 pub struct SvgShape {
     pub path: Path,
     pub fill: Option<Color>,
+    /// A gradient fill, used when `fill` is `None`.
+    pub gradient: Option<Shader<'static>>,
     pub stroke: Option<(Color, Stroke)>,
     /// Ids of the element and its ancestor groups, innermost first.
     pub ids: Vec<String>,
@@ -40,12 +45,17 @@ impl SvgShape {
         fill: Option<Color>,
         mask: Option<&Mask>,
     ) {
+        let mut paint = Paint::default();
         if let Some(mut color) = fill.or(self.fill) {
             color.apply_opacity(opacity);
-            let mut paint = Paint::default();
             paint.set_color(color);
-            pixmap.fill_path(&self.path, &paint, FillRule::Winding, ts, mask);
+        } else if let Some(gradient) = &self.gradient {
+            paint.shader = gradient.clone();
+            paint.shader.apply_opacity(opacity);
+        } else {
+            return;
         }
+        pixmap.fill_path(&self.path, &paint, FillRule::Winding, ts, mask);
     }
 
     pub fn draw_stroke(
@@ -113,9 +123,17 @@ pub struct SvgImage {
     pub unit: f32,
 }
 
+/// Drawings can come from other people (imported styles, shared profiles), so a link inside one is
+/// never followed: a path to a network share would send the user's Windows credentials to it.
+fn parse(svg: &str) -> Result<usvg::Tree> {
+    let mut options = usvg::Options::default();
+    options.image_href_resolver.resolve_string = Box::new(|_, _| None);
+    usvg::Tree::from_str(svg, &options).context("parse svg")
+}
+
 /// Parses `svg` and fits it to `width` logical px with its top-left at `origin`.
 pub fn load(svg: &str, width: f32, origin: (f32, f32)) -> Result<SvgImage> {
-    let tree = usvg::Tree::from_str(svg, &usvg::Options::default()).context("parse svg")?;
+    let tree = parse(svg)?;
     let size = tree.size();
     let scale = width / size.width();
     let base = Transform::from_translate(origin.0, origin.1).pre_scale(scale, scale);
@@ -173,6 +191,9 @@ fn collect(
                 out.push(SvgShape {
                     path,
                     fill,
+                    gradient: p
+                        .fill()
+                        .and_then(|f| gradient(f.paint(), f.opacity().get() * opacity, ts)),
                     stroke,
                     ids: shape_ids,
                 });
@@ -193,7 +214,41 @@ fn paint_color(paint: &usvg::Paint, opacity: f32) -> Option<Color> {
             c.blue,
             (opacity.clamp(0.0, 1.0) * 255.0).round() as u8,
         )),
-        _ => None, // gradients/patterns not used by the bundled SVGs
+        _ => None, // see `gradient`; patterns aren't drawn
+    }
+}
+
+/// A linear or radial gradient as a shader in the same space as the shape's path.
+fn gradient(paint: &usvg::Paint, opacity: f32, ts: Transform) -> Option<Shader<'static>> {
+    let stops = |stops: &[usvg::Stop]| -> Vec<GradientStop> {
+        stops
+            .iter()
+            .map(|s| {
+                let c = s.color();
+                let alpha = (s.opacity().get() * opacity).clamp(0.0, 1.0);
+                let color = Color::from_rgba8(c.red, c.green, c.blue, (alpha * 255.0) as u8);
+                GradientStop::new(s.offset().get(), color)
+            })
+            .collect()
+    };
+    match paint {
+        usvg::Paint::LinearGradient(g) => LinearGradient::new(
+            Point::from_xy(g.x1(), g.y1()),
+            Point::from_xy(g.x2(), g.y2()),
+            stops(g.stops()),
+            SpreadMode::Pad,
+            ts.pre_concat(g.transform()),
+        ),
+        usvg::Paint::RadialGradient(g) => RadialGradient::new(
+            Point::from_xy(g.fx(), g.fy()),
+            0.0,
+            Point::from_xy(g.cx(), g.cy()),
+            g.r().get(),
+            stops(g.stops()),
+            SpreadMode::Pad,
+            ts.pre_concat(g.transform()),
+        ),
+        _ => None,
     }
 }
 
@@ -213,5 +268,31 @@ fn stroke_style(s: &usvg::Stroke, scale: f32) -> Stroke {
             usvg::LineJoin::Bevel => LineJoin::Bevel,
         },
         dash: None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn links_in_a_drawing_are_not_followed() {
+        let file = std::env::temp_dir().join(format!("inlay_link_{}.svg", std::process::id()));
+        std::fs::write(
+            &file,
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><rect width="9" height="9"/></svg>"#,
+        )
+        .unwrap();
+        let svg = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><image width="9" height="9" href="{}"/></svg>"#,
+            file.display()
+        );
+        let followed = usvg::Tree::from_str(&svg, &usvg::Options::default()).unwrap();
+        assert!(
+            followed.root().has_children(),
+            "usvg would read the file by itself"
+        );
+        assert!(!parse(&svg).unwrap().root().has_children());
+        std::fs::remove_file(file).unwrap();
     }
 }

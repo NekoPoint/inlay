@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.3.0
+
+### Changed
+
+- The profile editor has one **Widgets** canvas instead of the layout tree and the Arrange tab: add, drag and delete widgets there, and click one for its options. Existing profiles look as before until you move, add or delete something.
+
+### Added
+
+- **Create desktop shortcut** on the Settings page.
+- Eight keyboard styles: Typewriter, Hive, Racing, Pixel, HUD, Candy, Retro and Terminal. Four mouse styles: Pixel, HUD, Pebble and Ultralight. New key shapes: hexagon, slant, pixel and bracket.
+- **My styles** on the Styles page: your own looks as CSS files in `styles/`. Save a tuned one, write one by hand or import someone's.
+- **Style editor:** build a look from scratch with a live preview, draw the key shape corner by corner, use gradients, or load your own SVG mouse.
+- A **75 %** keyboard preset with a knob, and the **Tangerine** style: white, charcoal and orange sculpted keycaps in a silver case.
+- **Pro mode** in the profile editor: colors, text and shape of every key (Shift-click for several), and colors and glow of every mouse button.
+- Each widget has its own **size** (slider or corner handle) and **opacity**; the Styles page has separate opacity sliders for the keyboard and the mouse.
+- Widgets can be on several screens at once, each screen with its own style, size, position and options. Several widgets can be selected and changed together.
+- **Cursor page:** click marks in six shapes, a highlight that follows the mouse, a trail, a held-button mark and scroll arrows, with ready sets, your own saved presets and a try-out field.
+- **Screens** on the Settings page: show the overlay on other monitors, each with its own profile.
+- **Games** tab in the profile editor: a profile switches on by itself while its game is in front.
+- **Check for updates** on the Settings page and a new `inlay-update.exe`. Profiles, styles and settings are kept, with a copy in `backups/`.
+
+### Fixed
+
+- **Hide all** in the key picker now hides every key instead of showing an error.
+- Dragging all selected widgets moves the overlay on screen instead of doing nothing.
+- Keys can be dragged outside the keyboard, in any direction.
+- Pressing a key no longer cuts a square out of the glow around it.
+
+Versions before 0.3.0 can't update themselves: download this one by hand into the same folder.
+
 ## 0.2.1
 
 The first build with everything listed under 0.2.0: the `v0.2.0` tag was made before the new start screen, the OBS Browser Source and the mouse side button fix.
