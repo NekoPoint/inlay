@@ -82,7 +82,7 @@ pub fn glow_sprite(
     unit: f32,
     scale: f32,
 ) -> Sprite {
-    let sigma = std_dev * unit * scale;
+    let sigma = (std_dev * unit * scale).clamp(0.0, 200.0);
     let pad = (3.0 * sigma).ceil();
     let bounds = parts
         .iter()
@@ -100,7 +100,8 @@ pub fn glow_sprite(
     );
     let w = (bounds.width() * scale).ceil() + 2.0 * pad + 2.0;
     let h = (bounds.height() * scale).ceil() + 2.0 * pad + 2.0;
-    let mut mask = Pixmap::new(w as u32, h as u32).expect("glow sprite size");
+    let mut mask =
+        Pixmap::new(w.min(4096.0) as u32, h.min(4096.0) as u32).expect("glow sprite size");
     let ts = Transform::from_row(scale, 0.0, 0.0, scale, pad - bx, pad - by);
     let color = Color::from_rgba8(fill[0], fill[1], fill[2], 255);
     for part in parts {
@@ -147,6 +148,19 @@ pub fn load(svg: &str, width: f32, origin: (f32, f32)) -> Result<SvgImage> {
         &mut Vec::new(),
         &mut shapes,
         &mut unit,
+    );
+    // Sprites are as big as the shapes, so a huge one would exhaust memory.
+    let limit = 10.0 * width;
+    let fits = |v: f32| v.abs() <= limit;
+    anyhow::ensure!(
+        fits(size.height() * scale)
+            && shapes.iter().all(|s| {
+                let b = s.path.bounds();
+                [b.left(), b.top(), b.right(), b.bottom()]
+                    .into_iter()
+                    .all(fits)
+            }),
+        "the drawing reaches too far outside its width"
     );
     Ok(SvgImage {
         shapes,
@@ -274,6 +288,17 @@ fn stroke_style(s: &usvg::Stroke, scale: f32) -> Stroke {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_huge_shape_is_refused() {
+        let svg = |d: &str| {
+            format!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><path d="{d}"/></svg>"#
+            )
+        };
+        assert!(load(&svg("M0 0H10V10Z"), 200.0, (0.0, 0.0)).is_ok());
+        assert!(load(&svg("M0 0H1000000V1000000Z"), 200.0, (0.0, 0.0)).is_err());
+    }
 
     #[test]
     fn links_in_a_drawing_are_not_followed() {
