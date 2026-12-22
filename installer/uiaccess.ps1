@@ -3,6 +3,8 @@
 # The certificate is made here, and its private key is deleted right after signing.
 param([ValidateSet('enable', 'disable')][string]$Mode)
 $ErrorActionPreference = 'Stop'
+# Elevated: load Windows' own modules only, never one planted in the user's Documents.
+$env:PSModulePath = "$PSHOME\Modules"
 $subject = 'CN=Inlay (this PC)'
 
 Get-ChildItem Cert:\LocalMachine\Root | Where-Object Subject -eq $subject | Remove-Item
