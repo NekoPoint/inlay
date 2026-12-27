@@ -23,7 +23,7 @@
 #   mouse-speed     cpi, refresh_ms, decimals, units, multiplier, font_size, gradient
 #   mouse-flick     interval_ms, threshold, display_ms, fade_ms, text, font_size,
 #                   color = [r, g, b], glow_color = [r, g, b], glow_blur
-#   gamepad         style = "xbox" | "dualsense", source = "auto" | "xinput" | "dualsense",
+#   gamepad         style = "xbox" | "dualsense" | "carbon" | "ceramic" | "strip", source = "auto" | "xinput" | "dualsense",
 #                   index (XInput 0..3), width (px, default 1000),
 #                   stick_highlight = true | false, stick_color = [r, g, b] (tint while pushed)
 

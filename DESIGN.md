@@ -63,4 +63,4 @@ Only state transitions egui gives cheaply: switch knob slides (0.12 s), hover fi
 
 ## Checking the look
 
-`cargo test shots -- --ignored` renders every page at 1280×820 and 900×640, plus full-height Profiles and Styles, into `target/shots/`. Look at both sizes after any UI change.
+`cargo test shots -- --ignored` renders every page at 1280×820 and 900×640, plus full-height Profiles and Styles, into `target/shots/`. Look at both sizes after any UI change; `SHOTS_LANG=ru` renders another language. Texts go through `t` / `tr!`, and tests check that every language fits the window.

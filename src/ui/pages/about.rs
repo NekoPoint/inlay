@@ -1,5 +1,7 @@
 //! About page: what this is, its version, and where the project and logs live.
 
+use crate::lang::t;
+use crate::tr;
 use egui::{
     Align2, Color32, ColorImage, CursorIcon, FontFamily, FontId, Image, OpenUrl, RichText, Sense,
     TextureHandle, TextureOptions, Ui, vec2,
@@ -37,14 +39,14 @@ impl AppUi {
                 ui.spacing_mut().item_spacing.y = S1;
                 ui.add_space(S1);
                 ui.label(semibold("Inlay", TITLE));
-                ui.label(muted(format!("Version {}", host.version)).size(SMALL));
+                ui.label(muted(tr!("Version {}", host.version)).size(SMALL));
             });
         });
         ui.add_space(S3);
         ui.label(
-            RichText::new(
+            RichText::new(t(
                 "Shows your keyboard, mouse and gamepad input on top of any app or game.",
-            )
+            ))
             .color(MUTED),
         );
         ui.add_space(S5);
@@ -53,16 +55,16 @@ impl AppUi {
             link_row(
                 ui,
                 icon::NEWS,
-                "What's new",
+                t("What's new"),
                 &format!("{REPOSITORY}/releases"),
             );
-            link_row(ui, icon::CODE, "Source code", REPOSITORY);
+            link_row(ui, icon::CODE, t("Source code"), REPOSITORY);
             if row(
                 ui,
                 icon::FOLDER,
-                "Open logs folder",
+                t("Open logs folder"),
                 icon::CHEVRON,
-                "Daily log files of this app",
+                t("Daily log files of this app"),
             ) {
                 self.commands.push(Command::OpenLogsFolder);
             }

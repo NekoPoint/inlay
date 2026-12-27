@@ -1,5 +1,7 @@
 //! Start page: where the overlay shows, and every profile as a card with its overlay drawn.
 
+use crate::lang::t;
+use crate::tr;
 use std::collections::{HashMap, HashSet};
 
 use egui::{
@@ -8,9 +10,9 @@ use egui::{
 };
 
 use super::{
-    ACCENT, AppUi, BODY, BORDER, HEADING, ICON, MUTED, Page, R_CARD, S1, S2, S3, S4, S5, SMALL,
-    STAGE, TEXT, glyph, group, icon, kbd, live_badge, muted, semibold, setting_row, tile,
-    tile_frame,
+    ACCENT, AppUi, BODY, BORDER, CONTROL_HEIGHT, HEADING, ICON, MUTED, Page, R_CARD, S1, S2, S3,
+    S4, S5, SMALL, STAGE, TEXT, glyph, group, icon, kbd, live_badge, muted, semibold, setting_row,
+    tile, tile_frame,
 };
 use crate::settings::Display;
 use crate::ui::host::{Command, HostView, Outcome, Reply};
@@ -82,12 +84,12 @@ impl AppUi {
     pub(super) fn library(&mut self, ui: &mut Ui, host: &HostView) {
         self.library.sync(ui, host, &mut self.commands);
 
-        ui.label(semibold("Where the overlay shows", HEADING));
+        ui.label(semibold(t("Where the overlay shows"), HEADING));
         ui.add_space(S2);
         ui.columns(CHOICES.len(), |columns| {
             for (column, (display, code, title, text)) in columns.iter_mut().zip(CHOICES) {
                 let selected = host.display == display;
-                if choice(column, selected, code, title, text) && !selected {
+                if choice(column, selected, code, t(title), t(text)) && !selected {
                     self.commands.push(Command::SetDisplay(display));
                 }
             }
@@ -97,7 +99,7 @@ impl AppUi {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
                 kbd(ui, &host.hotkey);
-                ui.label(muted("hides it and brings it back.").size(SMALL));
+                ui.label(muted(t("hides it and brings it back.")).size(SMALL));
             });
         }
         ui.add_space(S3);
@@ -109,11 +111,11 @@ impl AppUi {
 
         ui.add_space(S5);
         ui.horizontal(|ui| {
-            ui.label(semibold("Profiles", HEADING));
+            ui.label(semibold(t("Profiles"), HEADING));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if ui
                     .add(egui::Button::new(glyph(icon::FOLDER, ICON - 2.0, MUTED)).frame(false))
-                    .on_hover_text("Open profiles folder")
+                    .on_hover_text(t("Open profiles folder"))
                     .clicked()
                 {
                     self.commands.push(Command::OpenProfilesFolder);
@@ -155,15 +157,15 @@ impl AppUi {
 fn obs_row(ui: &mut Ui, host: &HostView) -> bool {
     let mut set_up = false;
     let hint = match &host.obs_url {
-        Some(_) => "Inlay adds the scenes to OBS itself.",
-        None => "Another app holds the port; restart Inlay to try again.",
+        Some(_) => t("Inlay adds the scenes to OBS itself."),
+        None => t("Another app holds the port; restart Inlay to try again."),
     };
-    setting_row(ui, icon::WINDOW, "Stream with OBS", Some(hint), |ui| {
+    setting_row(ui, icon::WINDOW, t("Stream with OBS"), Some(hint), |ui| {
         if let Some(url) = &host.obs_url {
-            set_up = ui.add(super::primary("Set up OBS")).clicked();
+            set_up = ui.add(super::primary(t("Set up OBS"))).clicked();
             if ui
-                .button("Copy address")
-                .on_hover_text(format!("For a Browser Source added by hand: {url}"))
+                .button(t("Copy address"))
+                .on_hover_text(tr!("For a Browser Source added by hand: {}", url))
                 .clicked()
             {
                 ui.ctx().copy_text(url.clone());
@@ -190,7 +192,7 @@ fn profile_card(
     let (outer, card) = ui.allocate_exact_size(card_size(), Sense::click());
     let card = card
         .on_hover_cursor(egui::CursorIcon::PointingHand)
-        .on_hover_text("Use and edit this profile");
+        .on_hover_text(t("Use and edit this profile"));
     if card.clicked() {
         action = Some(CardAction::Open);
     }
@@ -199,10 +201,11 @@ fn profile_card(
             .max_rect(outer)
             .layout(Layout::top_down(Align::Min)),
     );
-    tile_frame(active, card.hovered())
+    let drawn = tile_frame(active, card.hovered())
         .inner_margin(Margin::same(S2 as i8))
         .show(&mut child, |ui| {
             ui.set_width(CARD_WIDTH);
+            ui.spacing_mut().item_spacing.y = 0.0;
             let (rect, _) = ui.allocate_exact_size(vec2(CARD_WIDTH, THUMB_HEIGHT), Sense::hover());
             ui.painter()
                 .rect_filled(rect, CornerRadius::same(R_CARD - 4), STAGE);
@@ -232,11 +235,11 @@ fn profile_card(
             }
             ui.add_space(S2);
             ui.horizontal(|ui| {
-                ui.set_min_height(26.0);
+                ui.set_min_height(CONTROL_HEIGHT);
                 ui.spacing_mut().item_spacing.x = S1 + 2.0;
                 if unsaved {
                     ui.label(RichText::new("●").size(9.0).color(ACCENT))
-                        .on_hover_text("unsaved changes");
+                        .on_hover_text(t("unsaved changes"));
                 }
                 ui.add(
                     egui::Label::new(semibold(name, BODY + 1.0).color(TEXT))
@@ -245,10 +248,10 @@ fn profile_card(
                 );
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if active {
-                        live_badge(ui, "Live");
+                        live_badge(ui, t("Live"));
                     } else if ui
-                        .button("Show")
-                        .on_hover_text("Put it on the overlay")
+                        .button(t("Show"))
+                        .on_hover_text(t("Put it on the overlay"))
                         .clicked()
                     {
                         action = Some(CardAction::Show);
@@ -256,11 +259,21 @@ fn profile_card(
                 });
             });
         });
+    debug_assert!(
+        (drawn.response.rect.size() - outer.size()).length() < 1.0,
+        "a card of {} in a slot of {}",
+        drawn.response.rect.size(),
+        outer.size()
+    );
     action
 }
 
 fn card_size() -> egui::Vec2 {
-    vec2(CARD_WIDTH + 2.0 * S2, THUMB_HEIGHT + 26.0 + 3.0 * S2 + 2.0)
+    // The margin on every side, the gap above the name and the outline.
+    vec2(
+        CARD_WIDTH + 2.0 * S2 + 2.0,
+        THUMB_HEIGHT + CONTROL_HEIGHT + 3.0 * S2 + 2.0,
+    )
 }
 
 /// Cut to what's drawn, so a small overlay on a big monitor still fills its card.
@@ -290,7 +303,7 @@ fn new_card(ui: &mut Ui) -> bool {
     let (rect, response) = ui.allocate_exact_size(card_size(), Sense::click());
     let color = if response.hovered() { ACCENT } else { MUTED };
     ui.painter().rect_stroke(
-        rect.shrink(1.0),
+        rect,
         CornerRadius::same(R_CARD),
         Stroke::new(1.0, if response.hovered() { ACCENT } else { BORDER }),
         egui::StrokeKind::Inside,
@@ -305,7 +318,7 @@ fn new_card(ui: &mut Ui) -> bool {
     ui.painter().text(
         rect.center() + vec2(0.0, 16.0),
         egui::Align2::CENTER_CENTER,
-        "New profile",
+        t("New profile"),
         egui::FontId::proportional(BODY),
         color,
     );
@@ -318,7 +331,7 @@ fn new_card(ui: &mut Ui) -> bool {
 pub(super) fn choice(ui: &mut Ui, selected: bool, code: &str, title: &str, text: &str) -> bool {
     tile(ui, selected, |ui| {
         ui.set_width(ui.available_width());
-        ui.set_min_height(92.0);
+        ui.set_min_height(94.0);
         // Columns are justified, which would stretch the wrapped text.
         ui.with_layout(Layout::top_down(Align::LEFT), |ui| {
             ui.spacing_mut().item_spacing = vec2(S2, S1);

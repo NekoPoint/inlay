@@ -1,6 +1,8 @@
-//! Styles page: the keyboard and mouse looks as cards drawn by the overlay's own renderer,
+//! Styles page: the keyboard, mouse and gamepad looks as cards drawn by the overlay's own renderer,
 //! picked separately, then fine-tuned. Edits go to the working copy, so the overlay shows them before saving.
 
+use crate::lang::t;
+use crate::tr;
 use std::collections::HashMap;
 
 use egui::{Align, Color32, ColorImage, Layout, RichText, TextureHandle, TextureOptions, Ui};
@@ -13,10 +15,10 @@ use super::pro;
 use super::screen_view;
 use super::studio::{self, Studio};
 use super::{
-    ACCENT, AppUi, BODY, DANGER, HEADING, ICON, MUTED, R_CONTROL, S2, S3, S4, S5, SMALL, STAGE,
+    ACCENT, AppUi, BODY, DANGER, HEADING, ICON, MUTED, R_CONTROL, S1, S2, S3, S4, S5, SMALL, STAGE,
     card, glyph, hairline, icon, muted, page_header, primary, segmented, semibold, tile, toggle,
 };
-use crate::profile::style::{KeyboardStyle, MouseStyle, Preset};
+use crate::profile::style::{GamepadStyle, KeyboardStyle, MouseStyle, Preset};
 use crate::ui::host::{Command, HostView, Outcome, Reply};
 use crate::ui::schema::{FieldSpec, Forms};
 use crate::ui::tree;
@@ -35,6 +37,10 @@ const CARD_KEYS: [&str; 11] = [
     "KeyZ",
     "KeyX",
 ];
+/// The tabs' widgets.
+const TABS: [&str; 3] = ["keyboard", "mouse", "gamepad"];
+/// Drawing width on a gamepad card: about what the card shows, so lines stay crisp.
+const CARD_PAD_WIDTH: u32 = 340;
 const INSPECTOR_WIDTH: f32 = 420.0;
 const TILE_MIN: f32 = 220.0;
 const STAGE_HEIGHT: f32 = 132.0;
@@ -51,8 +57,8 @@ type Parts = Vec<(String, [f32; 4])>;
 
 #[derive(Default)]
 pub struct StylesState {
-    /// The Mouse tab is open, not Keyboard.
-    mouse: bool,
+    /// The open tab, an index into `TABS`.
+    tab: usize,
     requested: bool,
     /// Card renders on their way, by `widget/style`.
     waiting: Vec<(String, Value)>,
@@ -78,8 +84,8 @@ pub struct StylesState {
 
 impl StylesState {
     #[cfg(test)]
-    pub(super) fn set_mouse(&mut self, mouse: bool) {
-        self.mouse = mouse;
+    pub(super) fn set_tab(&mut self, tab: usize) {
+        self.tab = tab;
     }
 
     /// Takes the result of a card render; false when the render was not a card's.
@@ -202,6 +208,9 @@ impl StylesState {
         for p in MouseStyle::ALL {
             add("mouse", &id(*p), json!({}));
         }
+        for p in GamepadStyle::ALL {
+            add("gamepad", &id(*p), json!({ "width": CARD_PAD_WIDTH }));
+        }
     }
 
     fn upload(&mut self, ui: &Ui) {
@@ -226,28 +235,29 @@ impl AppUi {
         self.styles.focused = focused;
         self.styles.upload(ui);
         let Some(mut profile) = self.profile.take() else {
-            page_header(ui, "Styles", |_| {});
-            ui.label(muted(
+            page_header(ui, t("Styles"), |_| {});
+            ui.label(muted(t(
                 "Open or create a profile on the Profiles page first.",
-            ));
+            )));
             return;
         };
 
         let dirty = self.dirty_with(&profile);
         let (mut save, mut discard) = (false, false);
         let name = self.selected.clone().unwrap_or_default();
-        page_header(ui, "Styles", |ui| {
+        page_header(ui, t("Styles"), |ui| {
             if dirty {
-                save = ui.add(primary("Save")).clicked();
-                discard = ui.button("Discard").clicked();
+                save = ui.add(primary(t("Save"))).clicked();
+                discard = ui.button(t("Discard")).clicked();
                 ui.label(
-                    muted(format!(
-                        "Unsaved changes to \"{name}\" · showing on the overlay"
+                    muted(tr!(
+                        "Unsaved changes to \"{}\" · showing on the overlay",
+                        name
                     ))
                     .size(SMALL),
                 );
             } else {
-                ui.label(muted(format!("Profile \"{name}\"")).size(SMALL));
+                ui.label(muted(tr!("Profile \"{}\"", name)).size(SMALL));
             }
         });
 
@@ -300,33 +310,41 @@ impl AppUi {
         let keyboard =
             label::<KeyboardStyle>(profile, "keyboard", files, self.forms.style("keyboard"));
         let mouse = label::<MouseStyle>(profile, "mouse", files, self.forms.style("mouse"));
+        let gamepad = label::<GamepadStyle>(profile, "gamepad", files, self.forms.style("gamepad"));
         let tab = |kind: &str, style: Option<String>| match style {
             Some(style) => format!("{kind} · {style}"),
             None => kind.to_owned(),
         };
-        let mut index = usize::from(self.styles.mouse);
-        ui.horizontal_wrapped(|ui| {
-            if segmented(
-                ui,
-                &mut index,
-                &[&tab("Keyboard", keyboard), &tab("Mouse", mouse)],
-            ) {
-                self.styles.mouse = index == 1;
-            }
-            ui.add_space(S4);
-            ui.add(toggle(&mut self.styles.pro))
-                .on_hover_text("Set up every key and mouse button on its own");
-            ui.label("Pro mode");
-            ui.add_space(S4);
-            opacity(ui, profile);
-        });
+        let tabs = [
+            tab(t("Keyboard"), keyboard),
+            tab(t("Mouse"), mouse),
+            tab(t("Gamepad"), gamepad),
+        ];
+        segmented(
+            ui,
+            &mut self.styles.tab,
+            &tabs.each_ref().map(String::as_str),
+        );
+        let widget = TABS[self.styles.tab];
+        if first(&profile["layout"], widget).is_some() {
+            ui.add_space(S1);
+            ui.horizontal(|ui| {
+                opacity(ui, profile, widget);
+                if widget != "gamepad" {
+                    ui.add_space(S5);
+                    ui.add(toggle(&mut self.styles.pro))
+                        .on_hover_text(t("Set up every key and mouse button on its own"));
+                    ui.label(t("Pro mode"));
+                }
+            });
+        }
         ui.add_space(S4);
 
         let (state, commands) = (&mut self.styles, &mut self.commands);
-        if state.mouse {
-            section::<MouseStyle>(ui, state, profile, "mouse", &self.forms, commands);
-        } else {
-            section::<KeyboardStyle>(ui, state, profile, "keyboard", &self.forms, commands);
+        match widget {
+            "gamepad" => section::<GamepadStyle>(ui, state, profile, widget, &self.forms, commands),
+            "mouse" => section::<MouseStyle>(ui, state, profile, widget, &self.forms, commands),
+            _ => section::<KeyboardStyle>(ui, state, profile, widget, &self.forms, commands),
         }
     }
 
@@ -335,27 +353,23 @@ impl AppUi {
     }
 }
 
-/// How solid the keyboard and the mouse are, each on its own.
-fn opacity(ui: &mut Ui, profile: &mut Value) {
+/// How solid every `widget` of the profile is.
+fn opacity(ui: &mut Ui, profile: &mut Value, widget: &str) {
     let shared = shared_opacity(profile);
-    for (widget, label) in [("keyboard", "Keyboard opacity"), ("mouse", "Mouse opacity")] {
-        let Some(node) = first(&profile["layout"], widget) else {
-            continue;
-        };
-        let own = node.get("opacity").and_then(Value::as_f64);
-        let mut percent = (own.unwrap_or(shared) * 100.0).round() as u32;
-        ui.add_space(S3);
-        ui.label(label);
-        let slider = egui::Slider::new(&mut percent, 10..=100).suffix("%");
-        if ui
-            .add(slider)
-            .on_hover_text("100 % = nothing shows through")
-            .changed()
-        {
-            each(&mut profile["layout"], widget, &mut |node| {
-                node.insert("opacity".into(), (f64::from(percent) / 100.0).into());
-            });
-        }
+    let own = first(&profile["layout"], widget)
+        .and_then(|node| node.get("opacity"))
+        .and_then(Value::as_f64);
+    let mut percent = (own.unwrap_or(shared) * 100.0).round() as u32;
+    ui.label(t("Opacity"));
+    let slider = egui::Slider::new(&mut percent, 10..=100).suffix("%");
+    if ui
+        .add(slider)
+        .on_hover_text(t("100 % = nothing shows through"))
+        .changed()
+    {
+        each(&mut profile["layout"], widget, &mut |node| {
+            node.insert("opacity".into(), (f64::from(percent) / 100.0).into());
+        });
     }
 }
 
@@ -370,9 +384,9 @@ fn label<P: Preset>(
     let node = first(&profile["layout"], widget)?;
     Some(
         match my_styles::chosen::<P>(node, files, specs.unwrap_or_default()) {
-            Chosen::Preset => preset.name().to_owned(),
+            Chosen::Preset => t(preset.name()).to_owned(),
             Chosen::Mine(name) => name,
-            Chosen::Custom => "Custom".to_owned(),
+            Chosen::Custom => t("Custom").to_owned(),
         },
     )
 }
@@ -434,7 +448,7 @@ fn board(
                 .min_by(|a, b| (a.1[2] * a.1[3]).total_cmp(&(b.1[2] * b.1[3])))
         };
         let number = |name: &str| -> Option<usize> {
-            name.strip_prefix("Mouse")?
+            name.strip_prefix(t("Mouse"))?
                 .parse::<usize>()
                 .ok()?
                 .checked_sub(1)
@@ -459,7 +473,7 @@ fn board(
         {
             state.button = i;
         }
-        ui.label(muted("Click a button on the mouse, or pick it on the right.").size(SMALL));
+        ui.label(muted(t("Click a button on the mouse, or pick it on the right.")).size(SMALL));
         return;
     }
     for (name, r) in &board.parts {
@@ -493,7 +507,12 @@ fn board(
         }
     }
     ui.add_space(S2);
-    ui.label(muted("Click a key; Shift-click adds more. Or take a whole group:").size(SMALL));
+    ui.label(
+        muted(t(
+            "Click a key; Shift-click adds more. Or take a whole group:",
+        ))
+        .size(SMALL),
+    );
     ui.horizontal_wrapped(|ui| {
         for group in super::keys::GROUPS {
             let names: Vec<String> = board
@@ -503,14 +522,14 @@ fn board(
                 .filter(|n| super::keys::group(n) == group)
                 .cloned()
                 .collect();
-            if !names.is_empty() && ui.button(group).clicked() {
+            if !names.is_empty() && ui.button(t(group)).clicked() {
                 state.picked = names;
             }
         }
-        if ui.button("All").clicked() {
+        if ui.button(t("All")).clicked() {
             state.picked = board.parts.iter().map(|(n, _)| n.clone()).collect();
         }
-        if ui.button("None").clicked() {
+        if ui.button(t("Clear")).clicked() {
             state.picked.clear();
         }
     });
@@ -555,9 +574,9 @@ fn section<P: Preset>(
     let specs = forms.style(widget);
     let Some(current) = current::<P>(profile, widget) else {
         card(ui, "", |ui| {
-            ui.label(muted(format!(
+            ui.label(muted(t(&format!(
                 "This profile has no {widget}; add one on the Profiles page to style it."
-            )));
+            ))));
         });
         return;
     };
@@ -580,7 +599,7 @@ fn section<P: Preset>(
     // The gallery and the panel both read it.
     let chosen_look = chosen.clone();
     let mut picked = None;
-    let pro_mode = state.pro;
+    let pro_mode = state.pro && widget != "gamepad";
     let node_before = node.clone();
     let picked_keys = state.picked.clone();
     let shown_button = state.button;
@@ -599,14 +618,15 @@ fn section<P: Preset>(
                 for (col, p) in cols.iter_mut().zip(row) {
                     let image = state.cards.get(&format!("{widget}/{}", id(*p)));
                     let selected = preset_chosen && *p == current;
-                    if style_tile(col, selected, p.name(), p.about(), image) {
+                    if style_tile(col, selected, t(p.name()), t(p.about()), image) {
                         picked = Some(*p);
                     }
                 }
             });
             ui.add_space(S3 - S2);
         }
-        if let Some(specs) = specs {
+        // Style files hold keyboards and mice only.
+        if let Some(specs) = specs.filter(|_| widget != "gamepad") {
             my_styles::section(
                 ui, state, profile, widget, specs, columns, commands, &chosen,
             );
@@ -623,7 +643,7 @@ fn section<P: Preset>(
             card(ui, "", |ui| {
                 let title = match picked_keys.len() {
                     1 => first.clone(),
-                    n => format!("{n} keys"),
+                    n => tr!("{} keys", n),
                 };
                 ui.label(semibold(title, HEADING + 3.0));
                 ui.add_space(S2);
@@ -697,14 +717,14 @@ fn inspector<P: Preset>(
         ui.spacing_mut().combo_width = 140.0;
         ui.spacing_mut().slider_width = 90.0;
         let (title, about) = match chosen {
-            Chosen::Preset => (current.name(), current.about().to_owned()),
+            Chosen::Preset => (t(current.name()), t(current.about()).to_owned()),
             Chosen::Mine(name) => (
                 name.as_str(),
-                format!("Your style, from {}.", current.name()),
+                tr!("Your style, from {}.", t(current.name())),
             ),
             Chosen::Custom => (
-                "Custom",
-                "A look that isn't saved as a style yet.".to_owned(),
+                t("Custom"),
+                t("A look that isn't saved as a style yet.").to_owned(),
             ),
         };
         ui.label(semibold(title, HEADING + 3.0));
@@ -722,7 +742,7 @@ fn inspector<P: Preset>(
             .to_owned();
         form(ui, format!("style-{widget}"), &specs, node, |_| None);
         ui.add_space(S2);
-        ui.label(muted("↺ returns an option to the style's value.").size(SMALL));
+        ui.label(muted(t("↺ returns an option to the style's value.")).size(SMALL));
     });
 }
 

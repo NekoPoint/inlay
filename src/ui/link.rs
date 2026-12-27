@@ -28,12 +28,15 @@ pub enum ToOverlay {
     SetDisplay(Display),
     SetHideFromCapture(bool),
     SetShowWindowAtStart(bool),
+    /// `lang` code; empty = as in Windows.
+    SetLanguage(String),
     /// Quit the whole app; the window has already asked about unsaved changes.
     Quit,
 }
 
 /// Overlay → window. The first message is always `Status`.
 #[derive(Debug, Serialize, Deserialize)]
+#[allow(clippy::large_enum_variant)] // one at a time, straight into the pipe
 pub enum ToWindow {
     /// Sent when any of it changes, and when the profile list may have.
     Status(Status),
@@ -57,6 +60,7 @@ pub struct Status {
     pub hide_from_capture: bool,
     pub obs_url: Option<String>,
     pub show_window_at_start: bool,
+    pub language: String,
     /// Other monitors: index → profile name.
     pub screens: std::collections::BTreeMap<String, String>,
     /// Where the overlay of the active profile is.
@@ -120,6 +124,9 @@ impl WindowProcess {
 
     /// A failed write needs no handling: the reader thread sees the same closed pipe.
     pub fn send(&self, message: &ToWindow) {
+        if matches!(message, ToWindow::Focus | ToWindow::Quit) {
+            crate::overlay::pass_on_focus();
+        }
         if let Err(e) = send(&self.stdin, message) {
             tracing::debug!(error = %e, "app window not reachable");
         }

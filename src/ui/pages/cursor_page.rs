@@ -1,6 +1,8 @@
 //! Cursor page: every setting of the cursor effects, next to a field that shows them under the mouse
 //! with the overlay's own drawing.
 
+use crate::lang::t;
+use crate::tr;
 use std::time::{Duration, Instant};
 
 use egui::{Color32, ColorImage, Pos2, Rect, Sense, TextureHandle, TextureOptions, Ui, vec2};
@@ -139,7 +141,7 @@ impl TryField {
             ui.painter().text(
                 area.center(),
                 egui::Align2::CENTER_CENTER,
-                "Try it here: move, click, hold, scroll",
+                t("Try it here: move, click, hold, scroll"),
                 egui::FontId::proportional(SMALL + 2.0),
                 MUTED,
             );
@@ -207,112 +209,112 @@ fn settings(ui: &mut Ui, fx: &mut CursorEffects) {
     let c = &mut fx.clicks;
     effect(
         ui,
-        "Clicks",
-        "A mark where a button is pressed.",
+        t("Clicks"),
+        t("A mark where a button is pressed."),
         &mut c.on,
         |ui| {
             choice(
                 ui,
-                "Shape",
+                t("Shape"),
                 &mut c.shape,
                 &[
-                    (ClickShape::Ring, "Ring"),
-                    (ClickShape::Circle, "Circle"),
-                    (ClickShape::DoubleRing, "Double ring"),
-                    (ClickShape::Burst, "Burst"),
-                    (ClickShape::Square, "Square"),
-                    (ClickShape::Cross, "Cross"),
+                    (ClickShape::Ring, t("Ring")),
+                    (ClickShape::Circle, t("Circle")),
+                    (ClickShape::DoubleRing, t("Double ring")),
+                    (ClickShape::Burst, t("Burst")),
+                    (ClickShape::Square, t("Square")),
+                    (ClickShape::Cross, t("Cross")),
                 ],
             );
-            slider(ui, "Size", &mut c.size, 16..=300, " px");
-            slider(ui, "Lasts", &mut c.ms, 80..=2000, " ms");
-            slider(ui, "Thickness", &mut c.thickness, 1..=24, " px");
-            slider(ui, "Opacity", &mut c.opacity, 10..=100, "%");
-            row(ui, "Movement", |ui| {
-                ui.selectable_value(&mut c.shrink, false, "Spreads out");
-                ui.selectable_value(&mut c.shrink, true, "Closes in");
+            slider(ui, t("Size"), &mut c.size, 16..=300, " px");
+            slider(ui, t("Lasts"), &mut c.ms, 80..=2000, t(" ms"));
+            slider(ui, t("Thickness"), &mut c.thickness, 1..=24, " px");
+            slider(ui, t("Opacity"), &mut c.opacity, 10..=100, "%");
+            row(ui, t("Movement"), |ui| {
+                ui.selectable_value(&mut c.shrink, false, t("Spreads out"));
+                ui.selectable_value(&mut c.shrink, true, t("Closes in"));
             });
-            color(ui, "Left button", &mut c.left);
-            color(ui, "Right button", &mut c.right);
-            color(ui, "Wheel button", &mut c.middle);
-            color(ui, "Side buttons", &mut c.side);
+            color(ui, t("Left button"), &mut c.left);
+            color(ui, t("Right button"), &mut c.right);
+            color(ui, t("Wheel button"), &mut c.middle);
+            color(ui, t("Side buttons"), &mut c.side);
         },
     );
     let h = &mut fx.halo;
     effect(
         ui,
-        "Highlight",
-        "A shape that follows the cursor.",
+        t("Highlight"),
+        t("A shape that follows the cursor."),
         &mut h.on,
         |ui| {
             choice(
                 ui,
-                "Shape",
+                t("Shape"),
                 &mut h.shape,
                 &[
-                    (HaloShape::Circle, "Circle"),
-                    (HaloShape::Ring, "Ring"),
-                    (HaloShape::Square, "Square"),
-                    (HaloShape::Glow, "Glow"),
+                    (HaloShape::Circle, t("Circle")),
+                    (HaloShape::Ring, t("Ring")),
+                    (HaloShape::Square, t("Square")),
+                    (HaloShape::Glow, t("Glow")),
                 ],
             );
-            slider(ui, "Size", &mut h.size, 10..=300, " px");
-            slider(ui, "Thickness", &mut h.thickness, 1..=24, " px");
-            slider(ui, "Opacity", &mut h.opacity, 10..=100, "%");
+            slider(ui, t("Size"), &mut h.size, 10..=300, " px");
+            slider(ui, t("Thickness"), &mut h.thickness, 1..=24, " px");
+            slider(ui, t("Opacity"), &mut h.opacity, 10..=100, "%");
             slider(
                 ui,
-                "Hide when still",
+                t("Hide when still"),
                 &mut h.idle_s,
                 0..=60,
-                " s (0 = never)",
+                t(" s (0 = never)"),
             );
-            color(ui, "Color", &mut h.color);
+            color(ui, t("Color"), &mut h.color);
         },
     );
-    let t = &mut fx.trail;
+    let trail = &mut fx.trail;
     effect(
         ui,
-        "Trail",
-        "A fading line behind the moving cursor.",
-        &mut t.on,
+        t("Trail"),
+        t("A fading line behind the moving cursor."),
+        &mut trail.on,
         |ui| {
-            slider(ui, "Length", &mut t.ms, 50..=1500, " ms");
-            slider(ui, "Width", &mut t.width, 1..=40, " px");
-            slider(ui, "Opacity", &mut t.opacity, 10..=100, "%");
-            color(ui, "Color", &mut t.color);
+            slider(ui, t("Length"), &mut trail.ms, 50..=1500, t(" ms"));
+            slider(ui, t("Width"), &mut trail.width, 1..=40, " px");
+            slider(ui, t("Opacity"), &mut trail.opacity, 10..=100, "%");
+            color(ui, t("Color"), &mut trail.color);
         },
     );
     let held = &mut fx.held;
     effect(
         ui,
-        "Held button",
-        "Stays on the cursor while you hold or drag, in that button's click color.",
+        t("Held button"),
+        t("Stays on the cursor while you hold or drag, in that button's click color."),
         &mut held.on,
         |ui| {
-            slider(ui, "Size", &mut held.size, 8..=200, " px");
-            slider(ui, "Opacity", &mut held.opacity, 10..=100, "%");
+            slider(ui, t("Size"), &mut held.size, 8..=200, " px");
+            slider(ui, t("Opacity"), &mut held.opacity, 10..=100, "%");
         },
     );
     let s = &mut fx.scroll;
     effect(
         ui,
-        "Scrolling",
-        "An arrow when the wheel turns.",
+        t("Scrolling"),
+        t("An arrow when the wheel turns."),
         &mut s.on,
         |ui| {
             choice(
                 ui,
-                "Shape",
+                t("Shape"),
                 &mut s.shape,
                 &[
-                    (ScrollShape::Chevron, "Arrow"),
-                    (ScrollShape::DoubleChevron, "Double arrow"),
-                    (ScrollShape::Triangle, "Triangle"),
+                    (ScrollShape::Chevron, t("Arrow")),
+                    (ScrollShape::DoubleChevron, t("Double arrow")),
+                    (ScrollShape::Triangle, t("Triangle")),
                 ],
             );
-            slider(ui, "Size", &mut s.size, 20..=300, " px");
-            slider(ui, "Lasts", &mut s.ms, 80..=2000, " ms");
-            color(ui, "Color", &mut s.color);
+            slider(ui, t("Size"), &mut s.size, 20..=300, " px");
+            slider(ui, t("Lasts"), &mut s.ms, 80..=2000, t(" ms"));
+            color(ui, t("Color"), &mut s.color);
         },
     );
 }
@@ -320,27 +322,28 @@ fn settings(ui: &mut Ui, fx: &mut CursorEffects) {
 impl AppUi {
     pub(super) fn cursor_page(&mut self, ui: &mut Ui, host: &HostView) {
         let Some(mut profile) = self.profile.take() else {
-            page_header(ui, "Cursor", |_| {});
-            ui.label(muted(
+            page_header(ui, t("Cursor"), |_| {});
+            ui.label(muted(t(
                 "Open or create a profile on the Profiles page first.",
-            ));
+            )));
             return;
         };
         let dirty = profile != self.saved;
         let (mut save, mut discard) = (false, false);
         let name = self.selected.clone().unwrap_or_default();
-        page_header(ui, "Cursor", |ui| {
+        page_header(ui, t("Cursor"), |ui| {
             if dirty {
-                save = ui.add(primary("Save")).clicked();
-                discard = ui.button("Discard").clicked();
+                save = ui.add(primary(t("Save"))).clicked();
+                discard = ui.button(t("Discard")).clicked();
                 ui.label(
-                    muted(format!(
-                        "Unsaved changes to \"{name}\" · showing on the overlay"
+                    muted(tr!(
+                        "Unsaved changes to \"{}\" · showing on the overlay",
+                        name
                     ))
                     .size(SMALL),
                 );
             } else {
-                ui.label(muted(format!("Profile \"{name}\"")).size(SMALL));
+                ui.label(muted(tr!("Profile \"{}\"", name)).size(SMALL));
             }
         });
         // A profile without effects of its own shows the app-wide ones.
@@ -350,9 +353,9 @@ impl AppUi {
             .unwrap_or(host.cursor);
         let mut fx = current;
         let presets = CursorEffects::presets();
-        let names: Vec<&str> = presets.iter().map(|(n, _)| *n).collect();
+        let names: Vec<&str> = presets.iter().map(|(n, _)| t(n)).collect();
         ui.horizontal_wrapped(|ui| {
-            ui.label("Start from");
+            ui.label(t("Start from"));
             let mut picked = presets
                 .iter()
                 .position(|(_, p)| *p == fx)
@@ -364,7 +367,7 @@ impl AppUi {
             }
         });
         ui.horizontal_wrapped(|ui| {
-            ui.label("My presets");
+            ui.label(t("My presets"));
             for (name, saved) in &host.cursor_presets {
                 if ui.selectable_label(*saved == fx, name).clicked() {
                     fx = *saved;
@@ -373,13 +376,17 @@ impl AppUi {
             }
             ui.add(
                 egui::TextEdit::singleline(&mut self.cursor_name)
-                    .hint_text("Name")
+                    .hint_text(t("Name"))
                     .char_limit(64)
                     .desired_width(160.0),
             );
             let name = self.cursor_name.trim().to_owned();
             let exists = host.cursor_presets.contains_key(&name);
-            let label = if exists { "Replace" } else { "Save preset" };
+            let label = if exists {
+                t("Replace")
+            } else {
+                t("Save preset")
+            };
             if ui
                 .add_enabled(!name.is_empty(), egui::Button::new(label))
                 .clicked()
@@ -389,7 +396,7 @@ impl AppUi {
                     effects: Some(fx),
                 });
             }
-            if exists && ui.button("Delete").clicked() {
+            if exists && ui.button(t("Delete")).clicked() {
                 self.commands.push(Command::StoreCursorPreset {
                     name,
                     effects: None,
@@ -397,8 +404,8 @@ impl AppUi {
             }
         });
         ui.horizontal_wrapped(|ui| {
-            ui.label(muted("Shown on your screen and in screen capture.").size(SMALL));
-            if ui.button("Set up OBS").clicked() {
+            ui.label(muted(t("Shown on your screen and in screen capture.")).size(SMALL));
+            if ui.button(t("Set up OBS")).clicked() {
                 self.open_obs_setup(host);
             }
         });

@@ -17,7 +17,7 @@ Put `inlay.exe` in its own folder and run it. The app window opens by itself the
 | Created | What it's for |
 |---|---|
 | `profiles/` | Your overlay layouts, starting with `default` (movement ring above keyboard and mouse) and `gamepad` |
-| `settings.toml` | The show/hide hotkey and the start option |
+| `settings.toml` | The show/hide hotkey, the start option and the language |
 | `state.toml` | What the app remembers: last profile and where the overlay shows |
 | `logs/` | One file per day (`inlay-YYYY-MM-DD.log`), the last 30 days kept. Only warnings and errors are logged; each line has the local time and its UTC offset, e.g. `2026-10-14 21:44:28.820 +03:00` |
 
@@ -67,17 +67,17 @@ Make profiles without writing TOML:
 - **Pro mode:** the switch above the canvas. Click a key to change its colors, printed text, shape and more; Shift-click or Group to change several. Click the mouse to set up one button at a time. **Back to the style** undoes a key's or button's own settings. In the profile they are `keys = { KeyW = { key_color = [...] } }` and `buttons = { Mouse1 = { pressed_color = [...] } }`; in a CSS style, `.key[name="KeyW"] { }` and `.mouse[button="Mouse1"] { }`.
 - **Placement:** pick the corner on a mini screen, then set offset, opacity, size, gap and monitor.
 - **Size and opacity of one widget:** click it on the canvas and use the **Size** and **Opacity** sliders, or drag the dot at its corner to resize. In the profile they are `size` (0.2 to 4) and `opacity` (0 to 1) on the widget. A widget's own opacity replaces the profile's.
-- **Keyboard and mouse opacity on the Styles page:** the same setting, one slider each. The percent next to a color is that color's own.
-- **Pro mode on the Styles page:** the switch next to Keyboard / Mouse. Your keyboard is drawn large: click a key (Shift-click for several, or a group button) and set it up on the right. On the mouse, click a button.
+- **Opacity on the Styles page:** the same setting, for the widget of the open tab. The percent next to a color is that color's own.
+- **Pro mode on the Styles page:** the switch under Keyboard / Mouse. Your keyboard is drawn large: click a key (Shift-click for several, or a group button) and set it up on the right. On the mouse, click a button.
 - **Previews:** while you edit, the real overlay shows your unsaved changes; turn that off with "Preview on screen". On the Placement tab, if the window is wide enough, a scaled copy of the target monitor and a close-up are shown too; "Show sample input" lights up some keys, buttons and a stick so you can judge colors and glow.
 
 ### Styles
 
 ![Styles page](images/styles.png)
 
-Pick how the keyboard and the mouse look, each on its own. Every card is drawn by the overlay's renderer with a few keys held. Clicking a card tries the style on the real overlay; Save keeps it. **Fine-tune** under the cards changes colors, sizes, glow, font and more of the chosen style, and ↺ returns an option to the style's value. Picking another style drops the fine-tuning made for the old one.
+Pick how the keyboard, the mouse and the gamepad look, each on its own tab. Every card is drawn by the overlay's renderer with a few keys held. Clicking a card tries the style on the real overlay; Save keeps it. **Fine-tune** under the cards changes colors, sizes, glow, font and more of the chosen style, and ↺ returns an option to the style's value. Picking another style drops the fine-tuning made for the old one.
 
-**My styles:** your own looks, one CSS file each in `styles/`.
+**My styles:** your own keyboard and mouse looks, one CSS file each in `styles/`.
 
 - **Save as my style** keeps the style you tuned on the right.
 - **New from scratch** opens the style editor: a live preview, every option, and a grid where you draw the key shape (drag a corner, double-click to add one, right-click to remove it). **Edit** on a card opens that style in it.
@@ -118,6 +118,7 @@ Open it from the gear in the top bar.
 
 ![Settings page](images/settings.png)
 
+- **Language:** English, Русский or Español; **As in Windows** follows the system. In `settings.toml` it is `language = "ru"`.
 - **Show/hide hotkey:** `Ctrl+Alt+F12` by default. Press **Change**, then the new keys; it applies at once. You can also edit `settings.toml` and restart.
 - **Hide from recordings:** with the overlay on screen, you see it, but screen recordings and screenshots don't.
 - **Open this window when Inlay starts**
@@ -206,7 +207,7 @@ All options are optional.
 | `mouse-movement` | Ring that lights up in the direction the mouse moves | `radius`, `padding`, `elements`, `element_size`, `fade_factor`, `speed_factor`, `affected_neighbours`, `neighbour_fade_factor`, `gradient` |
 | `mouse-speed` | Live speed, e.g. `12.34 inch/sec` | `cpi`, `refresh_ms`, `decimals`, `units`, `multiplier`, `font_size`, `gradient` |
 | `mouse-flick` | "Flick!" on a fast horizontal flick | `interval_ms`, `threshold`, `display_ms`, `fade_ms`, `text`, `font_size`, `color`, `glow_color`, `glow_blur` |
-| `gamepad` | Xbox or DualSense: buttons, sticks (blue while pushed), triggers, D-pad | `style = "xbox" \| "dualsense"`, `source = "auto" \| "xinput" \| "dualsense"`, `index`, `width`, `stick_highlight`, `stick_color` |
+| `gamepad` | Buttons, sticks (tinted while pushed), triggers, D-pad | `style` (see below), `source = "auto" \| "xinput" \| "dualsense"`, `index`, `width` |
 
 **Showing only some keys:** list the keys to leave out in `hidden_keys`, by key name, for example `hidden_keys = ["Escape", "F1", "Tab", "CapsLock"]`. Names look like `KeyW`, `Digit1`, `ShiftLeft`, `Space` or `Numpad7`; the clickable keyboard on the Profiles page writes them for you. `hide_mode` sets what the hidden keys leave behind:
 
@@ -218,11 +219,13 @@ All options are optional.
 
 - keyboard: `classic` (outlines, green press, blue glow), `tangerine`, `typewriter`, `hive`, `slant`, `pixel`, `hud`, `candy`, `retro`, `terminal`, `modern` (3D keycaps that sink), `minimal` (labels over bars), `neon` (glowing tubes), `flat` (square tiles that invert), `glass` (see-through and glossy), `gaming` (cut corners, corner labels, red 3D press).
 - mouse: `base` (clean outline, brass presses), `pixel`, `hud`, `pebble`, `ultralight`, `minimal` (thin capsule), `solid` (filled shell), `cyber` (angular, neon lines), `gaming` (ergonomic, RGB strips). Profiles that still say `classic` or `geometric` get `base`.
+- gamepad: `xbox` and `dualsense` (white outlines, green presses), `carbon` (matte black, colored letters), `ceramic` (white and black, blue presses), `strip` (only the controls, in one row).
 
 Any option of the style can be set next to it and wins over the style's value, for example `{ widget = "keyboard", style = "neon", outline_color = [0, 255, 200], glow_size = 14 }`. Colors are `[r, g, b]` or `[r, g, b, a]`.
 
 - keyboard: `shape` (`rounded`, `chamfer`, `underline`, `hexagon`, `slant`, `pixel`, `bracket`), `key_color`, `outline_color`, `label_color`, `pressed_color`, `pressed_outline_color`, `pressed_label_color`, `released_color`, `glow_color`, `glow_size`, `idle_glow`, `depth`, `edge_color`, `gloss`, `key_size`, `key_gap`, `border_width`, `corner_radius`, `font` (`calibri`, `segoe-ui`, `arial`, `verdana`, `tahoma`, `trebuchet`, `bahnschrift`, `consolas`, `georgia`), `font_size`, `bold`, `label_position` (`center`, `corner`).
 - mouse: `outline_color`, `body_color`, `accent_color`, `pressed_color`, `released_color`, `scroll_color`, `glow`.
+- gamepad: `pressed_color`, `released_color`, `letter_colors` (A, B, X and Y light up in their letter's color), `stick_highlight`, `stick_color`, `glow`.
 
 A `gradient` is a list of stops, for example: `gradient = [{ at = 0.0, rgb = [45, 100, 38], opacity = 0.0 }, { at = 1.0, rgb = [255, 61, 61] }]`.
 

@@ -1,5 +1,6 @@
 //! Tray icon: quick controls and the way back to the app window, which has everything else.
 
+use crate::lang::t;
 use anyhow::{Context, Result};
 use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
@@ -70,10 +71,10 @@ pub struct Tray {
 impl Tray {
     /// Must run on the event-loop thread after the loop has started.
     pub fn create() -> Result<Self> {
-        let open = MenuItem::new("Open", true, None);
-        let profiles_menu = Submenu::new("Profile", true);
-        let show_hide = MenuItem::new("Hide", true, None);
-        let quit = MenuItem::new("Quit", true, None);
+        let open = MenuItem::new(t("Open"), true, None);
+        let profiles_menu = Submenu::new(t("Profile"), true);
+        let show_hide = MenuItem::new(t("Hide"), true, None);
+        let quit = MenuItem::new(t("Quit"), true, None);
         let menu = Menu::new();
         menu.append_items(&[
             &open,
@@ -158,6 +159,15 @@ impl Tray {
         self.refresh_tooltip();
     }
 
+    /// Every text again, in the current language.
+    pub fn refresh_texts(&self) {
+        self.open.set_text(t("Open"));
+        self.profiles_menu.set_text(t("Profile"));
+        self.quit.set_text(t("Quit"));
+        self.refresh_show_hide();
+        self.refresh_tooltip();
+    }
+
     fn refresh_tooltip(&self) {
         let mut text = String::from("Inlay");
         if let Some(name) = &self.profile_name {
@@ -165,7 +175,7 @@ impl Tray {
             text.push_str(name);
         }
         if self.previewing {
-            text.push_str(" · preview");
+            text.push_str(t(" · preview"));
         }
         if let Err(e) = self.icon.set_tooltip(Some(text)) {
             tracing::warn!(error = %e, "tray tooltip");
@@ -184,7 +194,7 @@ impl Tray {
     }
 
     fn refresh_show_hide(&self) {
-        let label = if self.hidden { "Show" } else { "Hide" };
+        let label = if self.hidden { t("Show") } else { t("Hide") };
         match &self.hotkey_hint {
             Some(hint) => self.show_hide.set_text(format!("{label}\t{hint}")),
             None => self.show_hide.set_text(label),

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.5.0
+
+### Added
+
+- **Russian and Spanish** in the app window and the tray. Inlay starts in the language of Windows; change it under **Settings**.
+- Three gamepad styles: **Carbon** (matte black, colored letters), **Ceramic** (white and black with a blue light bar) and **Strip** (only the controls, in one slim row).
+- A **Gamepad** tab on the Styles page: pick a style and set its pressed, released and stick colors and glow.
+
+### Changed
+
+- The Styles page has one opacity slider, for the open tab, instead of two side by side.
+
+### Fixed
+
+- The Styles page no longer runs past the right edge when the window is at its starting width or narrower.
+- Profile cards no longer overlap when they wrap to a second row.
+- **Quit** in the tray with unsaved changes brings the window with the question to the front instead of leaving it behind other windows.
+
 ## 0.4.0
 
 ### Added

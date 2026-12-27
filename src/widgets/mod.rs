@@ -113,7 +113,15 @@ pub fn build(name: &str, options: &toml::Table, res: &Resources) -> Result<Box<d
             &res.verdana,
             parse_options(name, options)?,
         )?),
-        "gamepad" => Box::new(gamepad::GamepadWidget::new(parse_options(name, options)?)?),
+        "gamepad" => {
+            let (style, look) = style::take::<style::GamepadStyle>(options)
+                .with_context(|| format!("style of widget {name:?}"))?;
+            Box::new(gamepad::GamepadWidget::new(
+                style,
+                look,
+                parse_options(name, options)?,
+            )?)
+        }
         other => anyhow::bail!("unknown widget {other:?} (known: {KNOWN_WIDGETS})"),
     })
 }
@@ -185,8 +193,8 @@ type LayerKey = (u32, u32, u32);
 /// and blending only those is much cheaper than a full `draw_pixmap`.
 struct Layer {
     pixmap: Pixmap,
-    /// (row, first column, end column) of each run of visible pixels.
-    runs: Vec<(u32, u32, u32)>,
+    /// (row, first column, end column, solid) of each run of visible pixels; solid ones are copied whole.
+    runs: Vec<(u32, u32, u32, bool)>,
 }
 
 impl Layer {
@@ -201,10 +209,11 @@ impl Layer {
                     continue;
                 }
                 let start = x;
-                while x < width && pixels[x].alpha() != 0 {
+                let solid = pixels[x].alpha() == 255;
+                while x < width && pixels[x].alpha() != 0 && (pixels[x].alpha() == 255) == solid {
                     x += 1;
                 }
-                runs.push((row as u32, start as u32, x as u32));
+                runs.push((row as u32, start as u32, x as u32, solid));
             }
         }
         Self { pixmap, runs }
@@ -216,24 +225,30 @@ impl Layer {
         let width = self.pixmap.width() as usize;
         let src = self.pixmap.data();
         let dst = target.data_mut();
-        for &(row, start, end) in &self.runs {
+        for &(row, start, end, solid) in &self.runs {
             let ty = y + row as i32;
             let from = (x + start as i32).max(0);
             let to = (x + end as i32).min(tw);
             if ty < 0 || ty >= th || from >= to {
                 continue;
             }
-            for tx in from..to {
-                let s = (row as usize * width + (tx - x) as usize) * 4;
-                let d = (ty as usize * tw as usize + tx as usize) * 4;
-                let alpha = src[s + 3] as u32;
-                if alpha == 255 {
-                    dst[d..d + 4].copy_from_slice(&src[s..s + 4]);
-                } else {
-                    let rest = 255 - alpha;
-                    for i in 0..4 {
-                        dst[d + i] = (src[s + i] as u32 + mul255(dst[d + i] as u32, rest)) as u8;
-                    }
+            let s = (row as usize * width + (from - x) as usize) * 4;
+            let d = (ty as usize * tw as usize + from as usize) * 4;
+            let len = (to - from) as usize * 4;
+            let (src, dst) = (&src[s..s + len], &mut dst[d..d + len]);
+            if solid {
+                dst.copy_from_slice(src);
+                continue;
+            }
+            for (src, dst) in src
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .zip(dst.as_chunks_mut::<4>().0)
+            {
+                let rest = 255 - src[3] as u32;
+                for i in 0..4 {
+                    dst[i] = (src[i] as u32 + mul255(dst[i] as u32, rest)) as u8;
                 }
             }
         }
@@ -247,6 +262,19 @@ impl StaticLayer {
         target: &mut Pixmap,
         size: (f32, f32),
         origin: (f32, f32),
+        scale: f32,
+        paint: impl FnOnce(&mut Pixmap, Transform),
+    ) {
+        self.blit_moved(target, size, origin, (0, 0), scale, paint);
+    }
+
+    /// `blit` moved by whole physical pixels, so a part that moves keeps its cached layer.
+    pub fn blit_moved(
+        &self,
+        target: &mut Pixmap,
+        size: (f32, f32),
+        origin: (f32, f32),
+        moved: (i32, i32),
         scale: f32,
         paint: impl FnOnce(&mut Pixmap, Transform),
     ) {
@@ -270,9 +298,11 @@ impl StaticLayer {
                 cache.insert(0, (key, Layer::new(pixmap)));
             }
         }
-        cache[0]
-            .1
-            .blend_onto(target, x.floor() as i32, y.floor() as i32);
+        cache[0].1.blend_onto(
+            target,
+            x.floor() as i32 + moved.0,
+            y.floor() as i32 + moved.1,
+        );
     }
 }
 

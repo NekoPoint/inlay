@@ -24,6 +24,8 @@ mod styles;
 mod tests;
 mod theme;
 
+use crate::lang::t;
+use crate::tr;
 use std::time::Instant;
 
 use egui::{Align, Frame, Id, Layout, Margin, Response, RichText, Sense, Stroke, Ui, vec2};
@@ -66,6 +68,8 @@ pub struct AppUi {
     /// A setting the overlay or Windows refused; shown on Home and Settings.
     page_error: Option<String>,
     forms: Forms,
+    /// `host.language` as of the last frame: the forms hold texts in it.
+    language: String,
     started: bool,
     selected: Option<String>,
     /// Working copy being edited.
@@ -118,6 +122,7 @@ impl AppUi {
             page: Page::Home,
             page_error: None,
             forms: Forms::build(),
+            language: "en".into(),
             started: false,
             selected: None,
             profile: None,
@@ -189,6 +194,11 @@ impl AppUi {
     }
 
     pub fn show(&mut self, ui: &mut Ui, host: &HostView) {
+        if self.language != host.language {
+            self.language.clone_from(&host.language);
+            crate::lang::set(&host.language);
+            self.forms = Forms::build();
+        }
         if !self.started || self.reopen {
             self.started = true;
             self.reopen = false;
@@ -289,13 +299,13 @@ impl AppUi {
                     let in_editor = self.page == Page::Profiles;
                     let dirty = self.dirty();
                     for (page, code, label) in [
-                        (Page::Home, icon::PROFILES, "Profiles"),
-                        (Page::Styles, icon::STYLES, "Styles"),
-                        (Page::Cursor, icon::CURSOR, "Cursor"),
+                        (Page::Home, icon::PROFILES, t("Profiles")),
+                        (Page::Styles, icon::STYLES, t("Styles")),
+                        (Page::Cursor, icon::CURSOR, t("Cursor")),
                     ] {
                         let selected = self.page == page || (page == Page::Home && in_editor);
                         let unsaved =
-                            (dirty && page == Page::Home).then_some((ACCENT, "unsaved changes"));
+                            (dirty && page == Page::Home).then_some((ACCENT, t("unsaved changes")));
                         ui.allocate_ui(vec2(132.0, 32.0), |ui| {
                             if nav_item(ui, selected, code, label, unsaved).clicked() {
                                 self.page = page;
@@ -307,8 +317,8 @@ impl AppUi {
                         ui.spacing_mut().item_spacing.x = S2;
                         ui.menu_button(glyph(icon::SETTINGS, ICON, MUTED), |ui| {
                             for (page, code, label) in [
-                                (Page::Settings, icon::SETTINGS, "Settings"),
-                                (Page::About, icon::ABOUT, "About Inlay"),
+                                (Page::Settings, icon::SETTINGS, t("Settings")),
+                                (Page::About, icon::ABOUT, t("About Inlay")),
                             ] {
                                 if ui.button(format!("{code}  {label}")).clicked() {
                                     self.page = page;
@@ -316,18 +326,21 @@ impl AppUi {
                                 }
                             }
                             ui.separator();
-                            if ui.button(format!("{}  Quit Inlay", icon::POWER)).clicked() {
+                            if ui
+                                .button(format!("{}  {}", icon::POWER, t(t("Quit Inlay"))))
+                                .clicked()
+                            {
                                 self.request_quit();
                             }
                         })
                         .response
-                        .on_hover_text("Settings, About, Quit");
+                        .on_hover_text(t("Settings, About, Quit"));
                         let (color, mode) = match host.display {
-                            Display::Screen => (GREEN_LIGHT, "On screen"),
-                            Display::Obs => (GREEN_LIGHT, "Only in OBS"),
-                            Display::Hidden => (FAINT, "Hidden"),
+                            Display::Screen => (GREEN_LIGHT, t("On screen")),
+                            Display::Obs => (GREEN_LIGHT, t("Only in OBS")),
+                            Display::Hidden => (FAINT, t("Hidden")),
                         };
-                        let profile = host.active.as_deref().unwrap_or("No profile");
+                        let profile = host.active.as_deref().unwrap_or(t("No profile"));
                         let status = ui
                             .add(
                                 egui::Label::new(
@@ -338,7 +351,7 @@ impl AppUi {
                                 .truncate()
                                 .sense(Sense::click()),
                             )
-                            .on_hover_text("Where the overlay shows · change on Profiles")
+                            .on_hover_text(t("Where the overlay shows · change on Profiles"))
                             .on_hover_cursor(egui::CursorIcon::PointingHand);
                         ui.label(RichText::new("●").size(9.0).color(color));
                         if status.clicked() {
@@ -355,33 +368,37 @@ impl AppUi {
         };
         let (title, text, yes, alt) = match confirm {
             Confirm::Discard(_) => (
-                "Unsaved changes",
-                format!(
+                t("Unsaved changes"),
+                tr!(
                     "Discard unsaved changes to \"{}\"?",
                     self.selected.as_deref().unwrap_or_default()
                 ),
-                "Discard",
+                t("Discard"),
                 None,
             ),
             Confirm::Delete(name) => (
-                "Delete profile",
-                format!("Delete \"{name}\"? This removes {name}.toml from the profiles folder."),
-                "Delete",
+                t("Delete profile"),
+                tr!(
+                    "Delete \"{}\"? This removes {}.toml from the profiles folder.",
+                    name,
+                    name
+                ),
+                t("Delete"),
                 None,
             ),
             Confirm::Close => (
-                "Unsaved changes",
-                format!(
+                t("Unsaved changes"),
+                tr!(
                     "\"{}\" has unsaved changes.",
                     self.selected.as_deref().unwrap_or_default()
                 ),
-                "Discard and close",
-                Some("Save and close"),
+                t("Discard and close"),
+                Some(t("Save and close")),
             ),
         };
         let mut choice = None;
         let modal = egui::Modal::new(Id::unique("confirm")).show(ctx, |ui| {
-            ui.set_width(400.0);
+            ui.set_width(480.0);
             ui.label(semibold(title, HEADING + 1.0));
             ui.add_space(S2);
             ui.label(text);
@@ -397,7 +414,7 @@ impl AppUi {
                 if ui.add(button(RichText::new(yes).color(DANGER))).clicked() {
                     choice = Some(1);
                 }
-                if ui.add(button(RichText::new("Cancel"))).clicked() {
+                if ui.add(button(RichText::new(t("Cancel")))).clicked() {
                     choice = Some(0);
                 }
             });
@@ -452,9 +469,9 @@ impl AppUi {
                 self.saved = profile;
                 self.previewed = None;
                 self.notice = Some(if host_active == Some(name.as_str()) {
-                    "Saved — the overlay updated.".into()
+                    t("Saved — the overlay updated.").into()
                 } else {
-                    "Saved.".into()
+                    t("Saved.").into()
                 });
                 if std::mem::take(&mut self.close_after_save) {
                     self.close = true;
@@ -493,24 +510,26 @@ impl AppUi {
             }
             (Command::Activate(name), Ok(_)) => {
                 self.page_error = None;
-                self.notice = Some(format!("\"{name}\" is now on the overlay."));
+                self.notice = Some(tr!("\"{}\" is now on the overlay.", name));
             }
             (Command::Activate(_), Err(e)) => {
                 self.page_error = Some(e.clone());
                 self.error = Some(e);
             }
-            (Command::Create(to), result) => self.named(to, result, "Created"),
-            (Command::Duplicate { to, .. }, result) => self.named(to, result, "Copied to"),
+            (Command::Create(to), result) => self.named(to, result, t("Created \"{}\".")),
+            (Command::Duplicate { to, .. }, result) => {
+                self.named(to, result, t("Copied to \"{}\"."))
+            }
             (Command::Rename { from, to }, result) => {
                 self.library.forget(&from);
-                self.named(to, result, "Renamed to")
+                self.named(to, result, t("Renamed to \"{}\"."))
             }
             (Command::Delete(name), Ok(_)) => {
                 self.library.forget(&name);
                 self.profile = None;
                 self.selected = None;
                 self.reopen = true;
-                self.notice = Some(format!("Deleted \"{name}\"."));
+                self.notice = Some(tr!("Deleted \"{}\".", name));
             }
             (Command::SetHotkey(spec), result) => self.hotkey.on_result(&spec, result),
             (Command::CheckUpdate, result) => {
@@ -523,8 +542,8 @@ impl AppUi {
             (Command::SetupObs(_), result) => {
                 if let Some(setup) = &mut self.obs {
                     setup.on_result(result.map(|reply| match reply {
-                        Reply::Obs(scenes) => format!("Done. New in OBS: {}.", scenes.join(", ")),
-                        _ => "Done.".into(),
+                        Reply::Obs(scenes) => tr!("Done. New in OBS: {}.", scenes.join(", ")),
+                        _ => t("Done.").into(),
                     }));
                 }
             }

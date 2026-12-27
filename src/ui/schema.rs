@@ -1,9 +1,10 @@
 //! JSON Schemas the Profiles page builds its forms from, generated from the Rust option structs.
 
+use crate::lang::t;
 use serde_json::{Map, Value, json};
 
 use crate::profile::Profile;
-use crate::profile::style::{KeyStyle, MouseLook};
+use crate::profile::style::{GamepadLook, KeyStyle, MouseLook};
 use crate::widgets::clicks::ClicksOptions;
 use crate::widgets::gamepad::GamepadOptions;
 use crate::widgets::keyboard::KeyboardOptions;
@@ -12,7 +13,7 @@ use crate::widgets::mouse_flick::FlickOptions;
 use crate::widgets::mouse_movement::MovementOptions;
 use crate::widgets::mouse_speed::SpeedOptions;
 
-/// `{ profile, widgets: { <name>: schema }, styles: { keyboard, mouse } }`; widget names match `widgets::build`.
+/// `{ profile, widgets: { <name>: schema }, styles: { keyboard, mouse, gamepad } }`; widget names match `widgets::build`.
 pub fn all() -> Value {
     json!({
         "profile": schemars::schema_for!(Profile),
@@ -28,6 +29,7 @@ pub fn all() -> Value {
         "styles": {
             "keyboard": schemars::schema_for!(KeyStyle),
             "mouse": schemars::schema_for!(MouseLook),
+            "gamepad": schemars::schema_for!(GamepadLook),
         },
     })
 }
@@ -183,7 +185,7 @@ fn types(node: &Map<String, Value>) -> Vec<&str> {
 fn first_line(text: Option<&Value>) -> Option<String> {
     text.and_then(Value::as_str)
         .and_then(|t| t.lines().next())
-        .map(str::to_owned)
+        .map(|line| t(line).to_owned())
 }
 
 fn describe(key: &str, prop: &Value, root: &Value) -> FieldSpec {
@@ -213,7 +215,7 @@ fn describe(key: &str, prop: &Value, root: &Value) -> FieldSpec {
         label: prop
             .get("title")
             .and_then(Value::as_str)
-            .map_or_else(|| humanize(key), str::to_owned),
+            .map_or_else(|| t(&humanize(key)).to_owned(), |title| t(title).to_owned()),
         help: first_line(prop.get("description").or(node.get("description"))),
         kind: FieldKind::Unknown,
         min: None,
@@ -223,11 +225,11 @@ fn describe(key: &str, prop: &Value, root: &Value) -> FieldSpec {
         default: prop.get("default").or(node.get("default")).cloned(),
         options: Vec::new(),
     };
-    let t: Vec<&str> = types(&node).into_iter().filter(|t| *t != "null").collect();
+    let kinds: Vec<&str> = types(&node).into_iter().filter(|t| *t != "null").collect();
     let format = node.get("format").and_then(Value::as_str);
     let option = |value: &str, help: Option<String>| EnumOption {
         value: value.to_owned(),
-        label: humanize(value),
+        label: t(&humanize(value)).to_owned(),
         help,
     };
 
@@ -269,7 +271,7 @@ fn describe(key: &str, prop: &Value, root: &Value) -> FieldSpec {
             })
             .collect();
         FieldKind::Enum
-    } else if t.contains(&"array") {
+    } else if kinds.contains(&"array") {
         let items = resolve(node.get("items").unwrap_or(&Value::Null), root);
         let item_props = items.get("properties").and_then(Value::as_object);
         if item_props.is_some_and(|p| p.contains_key("at") && p.contains_key("rgb")) {
@@ -280,13 +282,13 @@ fn describe(key: &str, prop: &Value, root: &Value) -> FieldSpec {
         } else {
             FieldKind::Unknown
         }
-    } else if t.contains(&"integer") {
+    } else if kinds.contains(&"integer") {
         FieldKind::Integer
-    } else if t.contains(&"number") {
+    } else if kinds.contains(&"number") {
         FieldKind::Number
-    } else if t.contains(&"boolean") {
+    } else if kinds.contains(&"boolean") {
         FieldKind::Boolean
-    } else if t.contains(&"string") {
+    } else if kinds.contains(&"string") {
         FieldKind::String
     } else {
         FieldKind::Unknown

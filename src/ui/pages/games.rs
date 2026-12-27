@@ -1,5 +1,6 @@
 //! Games tab of the profile editor: apps that switch the overlay to this profile while in front.
 
+use crate::lang::t;
 use egui::Ui;
 
 use super::{S2, S3, SMALL, card, icon, icon_button, muted};
@@ -15,11 +16,11 @@ pub struct GamesState {
 
 impl GamesState {
     pub fn show(&mut self, ui: &mut Ui, profile: &str, commands: &mut Vec<Command>) {
-        card(ui, "Games", |ui| {
-            ui.label(muted(
+        card(ui, t("Games"), |ui| {
+            ui.label(muted(t(
                 "While one of these apps is in front, the overlay uses this profile. \
                  Leave it and the previous profile comes back.",
-            ));
+            )));
             ui.add_space(S3);
             let mine: Vec<&String> = self
                 .games
@@ -28,11 +29,11 @@ impl GamesState {
                 .map(|(exe, _)| exe)
                 .collect();
             if mine.is_empty() {
-                ui.label(muted("No games yet.").size(SMALL));
+                ui.label(muted(t("No games yet.")).size(SMALL));
             }
             for exe in mine {
                 ui.horizontal(|ui| {
-                    if ui.add(icon_button(icon::CLOSE, "Remove")).clicked() {
+                    if ui.add(icon_button(icon::CLOSE, t("Remove"))).clicked() {
                         commands.push(Command::SetGame {
                             exe: exe.clone(),
                             profile: None,
@@ -44,9 +45,9 @@ impl GamesState {
             ui.add_space(S3);
             let mut add = None;
             ui.horizontal(|ui| {
-                ui.menu_button("+ Add a running app", |ui| {
+                ui.menu_button(t("+ Add a running app"), |ui| {
                     if self.running.is_empty() {
-                        ui.label(muted("Start the game, then open this list again."));
+                        ui.label(muted(t("Start the game, then open this list again.")));
                     }
                     egui::ScrollArea::vertical()
                         .max_height(320.0)
@@ -59,7 +60,7 @@ impl GamesState {
                             }
                         });
                 });
-                if ui.button("Refresh").clicked() {
+                if ui.button(t("Refresh")).clicked() {
                     commands.push(Command::ListGames);
                 }
             });
@@ -73,7 +74,7 @@ impl GamesState {
                 let exe = self.typed.trim();
                 let valid = exe.to_lowercase().ends_with(".exe") && !exe.contains(['\\', '/']);
                 if ui
-                    .add_enabled(valid, egui::Button::new("Add by name"))
+                    .add_enabled(valid, egui::Button::new(t("Add by name")))
                     .clicked()
                 {
                     add = Some(exe.to_owned());

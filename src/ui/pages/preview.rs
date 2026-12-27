@@ -1,6 +1,8 @@
 //! Screen preview: the target monitor in miniature with the overlay in place, plus a close-up,
 //! drawn by the overlay's own renderer.
 
+use crate::lang::t;
+use crate::tr;
 use std::time::{Duration, Instant};
 
 use egui::epaint::StrokeKind;
@@ -93,9 +95,11 @@ impl PreviewState {
             .is_some_and(|h| h != opacity);
         let mut command = None;
 
-        card(ui, "Screen preview", |ui| {
-            ui.checkbox(&mut self.sample, "Show sample input")
-                .on_hover_text("Some keys, buttons and a stick held, to judge colors and glow");
+        card(ui, t("Screen preview"), |ui| {
+            ui.checkbox(&mut self.sample, t("Show sample input"))
+                .on_hover_text(t(
+                    "Some keys, buttons and a stick held, to judge colors and glow",
+                ));
             command = self.request(ui, render_json(profile, split));
 
             let wanted = get("monitor").as_u64().unwrap_or(0) as usize;
@@ -113,11 +117,13 @@ impl PreviewState {
 
             if let Some(m) = monitor {
                 let (w, h) = (m.bounds[2] - m.bounds[0], m.bounds[3] - m.bounds[1]);
-                ui.label(muted(format!(
-                    "Monitor #{} · {w}×{h} · {}%{}",
+                ui.label(muted(tr!(
+                    "Monitor #{} · {}×{} · {}%{}",
                     m.index,
+                    w,
+                    h,
                     (m.scale * 100.0).round(),
-                    if m.primary { " · primary" } else { "" }
+                    if m.primary { t(" · primary") } else { "" }
                 )));
                 let anchor = get("anchor").as_str().unwrap_or("bottom-left").to_owned();
                 let offset = [0, 1].map(|i| get("offset")[i].as_f64().unwrap_or(0.0));
@@ -125,7 +131,7 @@ impl PreviewState {
             }
 
             ui.add_space(8.0);
-            ui.label(muted("Close-up").small());
+            ui.label(muted(t("Close-up")).small());
             self.closeup(ui, tint);
             if let Some(e) = &self.error {
                 ui.label(RichText::new(format!("● {e}")).color(DANGER));
@@ -202,7 +208,7 @@ impl PreviewState {
     /// The overlay at its real size on a same-DPI screen, shrunk to fit.
     fn closeup(&self, ui: &mut Ui, tint: Color32) {
         let Some(texture) = &self.texture else {
-            ui.label(muted("Rendering…"));
+            ui.label(muted(t("Rendering…")));
             return;
         };
         let [w, h] = texture.size().map(|v| v as f32 / ui.pixels_per_point());

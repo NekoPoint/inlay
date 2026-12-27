@@ -171,7 +171,8 @@ src/
   app.rs             owns windows, tray and scene; display modes, frame pacing, window messages
   scene.rs           loaded profile: widgets + layout + overlay settings
   tray.rs            tray icon and menu
-  settings.rs        settings.toml (hotkey, start option), state.toml (what the app remembers)
+  lang.rs            interface languages: `t("…")` and `tr!("… {}", x)` look texts up in assets/lang/strings.toml
+  settings.rs        settings.toml (hotkey, start option, language), state.toml (what the app remembers)
   autostart.rs       "Start with Windows": a per-user Run entry
   instance.rs        named mutex: one overlay per session
   dialog.rs          native dialogs

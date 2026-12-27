@@ -18,6 +18,7 @@ pub(super) fn host(profiles: &[&str]) -> HostView {
         hide_from_capture: false,
         obs_url: Some("http://127.0.0.1:7381/".into()),
         show_window_at_start: false,
+        language: "en".into(),
         start_with_windows: false,
         screens: Default::default(),
         main_monitor: 0,
@@ -153,7 +154,7 @@ fn commands_down_column(page: Page, x: f32) -> Vec<Command> {
     let text = std::fs::read_to_string("assets/profiles/default.toml").unwrap();
     let host = host(&["default"]);
     let mut seen = Vec::new();
-    for y in (0..700).step_by(8) {
+    for y in (0..900).step_by(8) {
         let ctx = context();
         let mut state = AppUi::new();
         state.page = page;
@@ -266,10 +267,10 @@ fn a_style_card_restyles_the_working_copy() {
         .iter()
         .filter(|c| matches!(c, Command::Render { .. }))
         .count();
-    use crate::profile::style::{KeyboardStyle, MouseStyle, Preset};
+    use crate::profile::style::{GamepadStyle, KeyboardStyle, MouseStyle, Preset};
     assert_eq!(
         renders,
-        KeyboardStyle::ALL.len() + MouseStyle::ALL.len(),
+        KeyboardStyle::ALL.len() + MouseStyle::ALL.len() + GamepadStyle::ALL.len(),
         "a card per style"
     );
 
@@ -405,4 +406,190 @@ fn styles_and_cursor_edit_the_profile_on_the_overlay() {
         frame(&ctx, &mut state, &host, text, Vec::new());
         assert_eq!(state.selected.as_deref(), Some("Pusto"));
     }
+}
+
+/// Every text a page shows, with where it ends; `clipped` ones ran out of room and got "…".
+struct Shown {
+    text: String,
+    right: f32,
+    clipped: bool,
+}
+
+fn texts(shape: &egui::Shape, out: &mut Vec<Shown>) {
+    match shape {
+        egui::Shape::Vec(shapes) => shapes.iter().for_each(|s| texts(s, out)),
+        egui::Shape::Text(t) => out.push(Shown {
+            text: t.galley.text().to_owned(),
+            right: t.pos.x + t.galley.rect.right(),
+            clipped: t.galley.elided,
+        }),
+        _ => {}
+    }
+}
+
+/// Pages and editor states that show most of the texts.
+fn tour(language: &str, width: f32, mut check: impl FnMut(&str, Vec<Shown>)) {
+    let text = std::fs::read_to_string("assets/profiles/default.toml").unwrap();
+    let all = r#"[layout]
+        [[layout.row]]
+        widget = "keyboard"
+        [[layout.row]]
+        widget = "mouse"
+        [[layout.row]]
+        widget = "gamepad"
+        width = 300"#;
+    type Setup = fn(&mut AppUi, &HostView);
+    let states: [(&str, Page, &str, Setup); 17] = [
+        ("home", Page::Home, &text, |_, _| {}),
+        ("obs", Page::Home, &text, |s, h| s.open_obs_setup(h)),
+        ("name", Page::Profiles, &text, |s, _| {
+            s.start_naming(NamingMode::New)
+        }),
+        ("widgets", Page::Profiles, &text, |_, _| {}),
+        ("widget keyboard", Page::Profiles, all, |s, _| {
+            s.arrange.selected = Some(0)
+        }),
+        ("widget gamepad", Page::Profiles, all, |s, _| {
+            s.arrange.selected = Some(2)
+        }),
+        ("pro mouse", Page::Profiles, &text, |s, _| {
+            s.arrange.open_pro_mouse(2)
+        }),
+        ("pro key", Page::Profiles, &text, |s, _| {
+            s.arrange.open_pro("KeyW")
+        }),
+        ("placement", Page::Profiles, &text, |s, _| s.tab = 1),
+        ("games", Page::Profiles, &text, |s, _| s.tab = 2),
+        ("styles", Page::Styles, &text, |_, _| {}),
+        ("styles mouse", Page::Styles, &text, |s, _| {
+            s.styles.set_tab(1)
+        }),
+        ("styles gamepad", Page::Styles, all, |s, _| {
+            s.styles.set_tab(2)
+        }),
+        ("quit", Page::Styles, &text, |s, _| {
+            s.profile.as_mut().unwrap()["scale"] = serde_json::json!(0.7);
+            s.request_quit();
+        }),
+        ("cursor", Page::Cursor, &text, |_, _| {}),
+        ("settings", Page::Settings, &text, |_, _| {}),
+        ("about", Page::About, &text, |_, _| {}),
+    ];
+    for (name, page, file, setup) in states {
+        let ctx = context();
+        let mut host = host(&["p1", "p2"]);
+        host.language = language.into();
+        let mut state = AppUi::new();
+        state.page = page;
+        let mut shown = Vec::new();
+        for i in 0..8 {
+            if i == 4 {
+                setup(&mut state, &host);
+            }
+            // Tall, so nothing is scrolled out of the check.
+            let mut output = run(&ctx, &mut state, &host, Vec::new(), (width, 6000.0));
+            output.textures_delta.clear();
+            state.take_commands_answered(file, &host);
+            shown.clear();
+            for shape in &output.shapes {
+                texts(&shape.shape, &mut shown);
+            }
+        }
+        assert!(shown.len() > 5, "{name} drew nothing");
+        check(name, shown);
+    }
+}
+
+#[test]
+fn texts_fit_the_window_in_every_language() {
+    let mut bad = Vec::new();
+    for (language, _) in crate::lang::ALL {
+        for width in [960.0, 1280.0] {
+            tour(language, width, |page, shown| {
+                for t in shown {
+                    if t.right > width + 0.5 || t.clipped {
+                        bad.push(format!(
+                            "{language} {width} {page}: {:?} ends at {}",
+                            t.text, t.right
+                        ));
+                    }
+                }
+            });
+        }
+    }
+    bad.sort();
+    bad.dedup();
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+#[test]
+fn every_text_is_translated() {
+    // Names, units, key labels and file formats stay as they are.
+    const KEPT: &[&str] = &[
+        "Inlay",
+        "OBS",
+        "Ctrl",
+        "Alt",
+        "Shift",
+        "Esc",
+        "Windows",
+        "WebSocket",
+        "CSS",
+        "SVG",
+        "Pro",
+        "DPI",
+        "HUD",
+        "Xbox",
+        "DualSense",
+        "PS",
+        "RGB",
+        "px",
+        "exe",
+        "game",
+        "DISPLAY",
+        "English",
+        "Español",
+        "UI",
+        "Segoe",
+        "Calibri",
+        "Symbol",
+        "Arial",
+        "Bahnschrift",
+        "Consolas",
+        "Georgia",
+        "Tahoma",
+        "Trebuchet",
+        "Verdana",
+        "F",
+        "Xinput",
+        "GitHub",
+        "Dualsense",
+        "Vaelit",
+        "NekoPoint",
+        "MIT",
+        "KeyW",
+        "p",
+        "x",
+        "id",
+        "test",
+        "D",
+        "A",
+        "B",
+        "X",
+        "Y",
+    ];
+    let mut bad = std::collections::BTreeSet::new();
+    tour("ru", 1280.0, |page, shown| {
+        for t in shown {
+            let words = t
+                .text
+                .split(|c: char| !c.is_ascii_alphabetic())
+                .filter(|w| !w.is_empty() && !KEPT.contains(w));
+            if words.count() > 0 {
+                bad.insert(format!("{page}: {:?}", t.text));
+            }
+        }
+    });
+    let bad: Vec<_> = bad.into_iter().collect();
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
 }

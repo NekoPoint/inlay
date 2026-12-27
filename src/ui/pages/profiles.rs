@@ -1,5 +1,7 @@
 //! Profiles page: the list, the form, previews, the save bar and the name prompt.
 
+use crate::lang::t;
+use crate::tr;
 use std::time::{Duration, Instant};
 
 use egui::{Align, Frame, Id, Layout, Margin, RichText, Stroke, Ui, vec2};
@@ -102,9 +104,9 @@ impl AppUi {
             ui.add_space(S4);
         } else {
             card(ui, "", |ui| {
-                ui.label(muted("Pick a profile on the left, or create one."));
+                ui.label(muted(t("Pick a profile on the left, or create one.")));
                 ui.add_space(S2);
-                if ui.add(primary("New profile")).clicked() {
+                if ui.add(primary(t("New profile"))).clicked() {
                     self.start_naming(NamingMode::New);
                 }
             });
@@ -112,7 +114,11 @@ impl AppUi {
 
         match &mut self.profile {
             Some(profile) => {
-                if segmented(ui, &mut self.tab, &["Widgets", "Placement", "Games"]) && self.tab == 2
+                if segmented(
+                    ui,
+                    &mut self.tab,
+                    &[t("Widgets"), t("Placement"), t("Games")],
+                ) && self.tab == 2
                 {
                     self.commands.push(Command::ListGames);
                 }
@@ -151,13 +157,13 @@ impl AppUi {
                                 .color(DANGER)
                                 .monospace(),
                         );
-                        ui.label(muted(
+                        ui.label(muted(t(
                             "Fix the file in the profiles folder, then pick the profile again.",
-                        ));
+                        )));
                     });
                 }
                 (Some(_), None) => {
-                    ui.label(muted("Loading…"));
+                    ui.label(muted(t("Loading…")));
                 }
                 _ => {}
             },
@@ -178,7 +184,7 @@ impl AppUi {
                         .frame(false)
                         .min_size(vec2(CONTROL_HEIGHT, CONTROL_HEIGHT)),
                 )
-                .on_hover_text("All profiles")
+                .on_hover_text(t("All profiles"))
                 .clicked()
             {
                 self.page = super::Page::Home;
@@ -188,7 +194,7 @@ impl AppUi {
                 ui.add(egui::Label::new(semibold(name, TITLE)).truncate());
             });
             if active {
-                live_badge(ui, "On the overlay");
+                live_badge(ui, t("On the overlay"));
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let delete = ui
@@ -197,30 +203,30 @@ impl AppUi {
                         egui::Button::new(glyph(icon::DELETE, ICON - 2.0, DANGER))
                             .min_size(vec2(CONTROL_HEIGHT, CONTROL_HEIGHT)),
                     )
-                    .on_hover_text("Delete")
+                    .on_hover_text(t("Delete"))
                     .on_disabled_hover_text(if active {
-                        "Show another profile on the overlay first"
+                        t("Show another profile on the overlay first")
                     } else {
-                        "Save or discard first"
+                        t("Save or discard first")
                     });
                 if delete.clicked() {
                     self.confirm = Some(Confirm::Delete(name.to_owned()));
                 }
-                if action(ui, !dirty, compact, icon::RENAME, "Rename")
-                    .on_disabled_hover_text("Save or discard first")
+                if action(ui, !dirty, compact, icon::RENAME, t("Rename"))
+                    .on_disabled_hover_text(t("Save or discard first"))
                     .clicked()
                 {
                     self.start_naming(NamingMode::Rename);
                 }
-                if action(ui, !dirty, compact, icon::COPY, "Duplicate")
-                    .on_disabled_hover_text("Save or discard first")
+                if action(ui, !dirty, compact, icon::COPY, t("Duplicate"))
+                    .on_disabled_hover_text(t("Save or discard first"))
                     .clicked()
                 {
                     self.start_naming(NamingMode::Duplicate);
                 }
                 if !active
-                    && action(ui, !dirty, compact, icon::SCREEN, "Show on overlay")
-                        .on_disabled_hover_text("Save first")
+                    && action(ui, !dirty, compact, icon::SCREEN, t("Show on overlay"))
+                        .on_disabled_hover_text(t("Save first"))
                         .clicked()
                 {
                     self.commands.push(Command::Activate(name.to_owned()));
@@ -236,15 +242,15 @@ impl AppUi {
             return;
         };
         let (title, action) = match naming.mode {
-            NamingMode::New => ("New profile".to_owned(), "Create"),
-            NamingMode::Duplicate => (format!("Duplicate \"{selected}\" as"), "Duplicate"),
-            NamingMode::Rename => (format!("Rename \"{selected}\" to"), "Rename"),
+            NamingMode::New => (t("New profile").to_owned(), t("Create")),
+            NamingMode::Duplicate => (tr!("Duplicate \"{}\" as", selected), t("Duplicate")),
+            NamingMode::Rename => (tr!("Rename \"{}\" to", selected), t("Rename")),
         };
         let current = (naming.mode == NamingMode::Rename).then_some(selected.as_str());
         let name = naming.text.as_str();
         let problem = name_problem(name).map(str::to_owned).or_else(|| {
             if Some(name) == current {
-                return Some("That is the current name.".into());
+                return Some(t("That is the current name.").into());
             }
             let lower = name.to_lowercase();
             host.profiles
@@ -253,7 +259,7 @@ impl AppUi {
                     t.to_lowercase() == lower
                         && Some(t.to_lowercase()) != current.map(str::to_lowercase)
                 })
-                .then(|| "A profile with that name already exists.".into())
+                .then(|| t("A profile with that name already exists.").into())
         });
 
         let mut submit = false;
@@ -279,7 +285,7 @@ impl AppUi {
                 submit |= enter && problem.is_none();
                 submit |= ui.add_enabled(problem.is_none(), primary(action)).clicked();
                 cancel |= ui
-                    .add(egui::Button::new("Cancel").min_size(vec2(0.0, CONTROL_HEIGHT)))
+                    .add(egui::Button::new(t("Cancel")).min_size(vec2(0.0, CONTROL_HEIGHT)))
                     .clicked();
             });
             if let Some(error) = &naming.error {
@@ -311,24 +317,24 @@ impl AppUi {
             let status = if let Some(error) = &self.error {
                 RichText::new(format!("● {error}")).color(DANGER)
             } else if dirty {
-                let mut text = "Unsaved changes".to_owned();
+                let mut text = t("Unsaved changes").to_owned();
                 if self.on_screen && host.previewing {
-                    text.push_str(" — previewing on the overlay");
+                    text.push_str(t(" — previewing on the overlay"));
                 }
                 RichText::new(text).color(TEXT)
             } else if let Some(notice) = &self.notice {
                 RichText::new(format!("● {notice}")).color(GREEN_LIGHT)
             } else {
-                muted("All changes saved")
+                muted(t("All changes saved"))
             };
             ui.add(egui::Label::new(status).truncate());
             if dirty && let Some(e) = &self.preview_error {
-                ui.label(RichText::new(format!("· preview: {e}")).color(DANGER))
+                ui.label(RichText::new(tr!("· preview: {}", e)).color(DANGER))
                     .on_hover_text(e);
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if ui
-                    .add_enabled(dirty, primary("Save"))
+                    .add_enabled(dirty, primary(t("Save")))
                     .on_hover_text("Ctrl+S")
                     .clicked()
                 {
@@ -337,7 +343,7 @@ impl AppUi {
                 if ui
                     .add_enabled(
                         dirty,
-                        egui::Button::new("Discard").min_size(vec2(0.0, CONTROL_HEIGHT)),
+                        egui::Button::new(t("Discard")).min_size(vec2(0.0, CONTROL_HEIGHT)),
                     )
                     .clicked()
                 {
@@ -345,8 +351,8 @@ impl AppUi {
                 }
                 ui.add_space(S3);
                 ui.add(toggle(&mut self.on_screen))
-                    .on_hover_text("Show unsaved changes on the real overlay while you edit");
-                ui.label("Preview on screen");
+                    .on_hover_text(t("Show unsaved changes on the real overlay while you edit"));
+                ui.label(t("Preview on screen"));
             });
         });
     }
@@ -426,7 +432,7 @@ impl AppUi {
             mode,
             text: match mode {
                 NamingMode::New => String::new(),
-                NamingMode::Duplicate => format!("{selected} copy"),
+                NamingMode::Duplicate => tr!("{} copy", selected),
                 NamingMode::Rename => selected,
             },
             error: None,
@@ -459,16 +465,16 @@ impl AppUi {
         if self.profile.is_some() {
             self.profile = Some(self.saved.clone());
             self.error = None;
-            self.notice = Some("Changes discarded.".into());
+            self.notice = Some(t("Changes discarded.").into());
         }
     }
 
-    pub(super) fn named(&mut self, to: String, result: Outcome, verb: &str) {
+    pub(super) fn named(&mut self, to: String, result: Outcome, done: &str) {
         match result {
             Ok(_) => {
                 self.naming = None;
                 self.load(to.clone());
-                self.notice = Some(format!("{verb} \"{to}\"."));
+                self.notice = Some(crate::lang::fill(done, &[&to]));
             }
             Err(e) => match &mut self.naming {
                 Some(naming) => naming.error = Some(e),

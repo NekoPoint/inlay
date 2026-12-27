@@ -530,6 +530,9 @@ mod perf {
             ("clicks-per-second", ""),
             ("gamepad", ""),
             ("gamepad", "style = \"dualsense\""),
+            ("gamepad", "style = \"carbon\""),
+            ("gamepad", "style = \"ceramic\""),
+            ("gamepad", "style = \"strip\""),
         ];
         for (name, options) in widgets {
             let text = format!("[layout]\nwidget = \"{name}\"\n{options}\n");

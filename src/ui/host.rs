@@ -1,5 +1,6 @@
 //! What the window's UI sees of the overlay (`HostView`) and asks it to do (`Command`), plus profile file rules.
 
+use crate::lang::t;
 use serde_json::Value;
 use tiny_skia::Pixmap;
 
@@ -24,6 +25,8 @@ pub struct HostView {
     /// OBS Browser Source address; `None` if its port was taken.
     pub obs_url: Option<String>,
     pub show_window_at_start: bool,
+    /// `lang` code; empty = as in Windows.
+    pub language: String,
     /// A Windows startup entry runs this exe.
     pub start_with_windows: bool,
     pub screens: std::collections::BTreeMap<String, String>,
@@ -72,6 +75,7 @@ pub enum Command {
     SetDisplay(Display),
     SetHideFromCapture(bool),
     SetShowWindowAtStart(bool),
+    SetLanguage(String),
     /// Save a cursor preset under this name, or delete it with `None`.
     StoreCursorPreset {
         name: String,
@@ -205,18 +209,18 @@ pub fn with_display_name(text: &str, name: &str) -> String {
 /// Why `name` can't be a profile file name, if it can't: letters, digits, space, `_` and `-` only.
 pub fn name_problem(name: &str) -> Option<&'static str> {
     if name.is_empty() {
-        Some("Type a name.")
+        Some(t("Type a name."))
     } else if name.len() > 64 {
-        Some("At most 64 characters.")
+        Some(t("At most 64 characters."))
     } else if name.trim() != name {
-        Some("No spaces at the start or end.")
+        Some(t("No spaces at the start or end."))
     } else if !name
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || matches!(c, ' ' | '_' | '-'))
     {
-        Some("Use letters, digits, spaces, _ and - only.")
+        Some(t("Use letters, digits, spaces, _ and - only."))
     } else if is_reserved_device_name(name) {
-        Some("Windows reserves that name.")
+        Some(t("Windows reserves that name."))
     } else {
         None
     }

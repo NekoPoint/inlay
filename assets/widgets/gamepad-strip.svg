@@ -1,0 +1,167 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="10 8 1160 224">
+<!-- Only the controls of a pad, in one row. -->
+<defs>
+
+</defs>
+<rect x="22" y="20" width="100" height="118" rx="18" fill="#17181c"/>
+<g id="LeftTrigger">
+<path d="M22 138 L122 138 L122 256 L22 256 Z" fill="#f2f3f5"/>
+</g>
+<g id="LeftTriggerClip">
+<rect x="22" y="20" width="100" height="118" rx="18" fill="none" stroke="#f00"/>
+</g>
+<rect x="22" y="20" width="100" height="118" rx="18" fill="none" stroke="#4a4d55" stroke-width="3"/>
+<g id="Label">
+<path d="M50.2  45.0 L50.2  71.0 L64.8  71.0" fill="none" stroke="#17181c" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M77.6  45.0 L96.4  45.0 M87.0  45.0 L87.0  71.0" fill="none" stroke="#17181c" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M50.2  45.0 L50.2  71.0 L64.8  71.0" fill="none" stroke="#d9dce1" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M77.6  45.0 L96.4  45.0 M87.0  45.0 L87.0  71.0" fill="none" stroke="#d9dce1" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g id="ButtonLB">
+<rect x="22" y="152" width="100" height="68" rx="18" fill="#17181c"/>
+<g id="Painted">
+<rect x="22" y="152" width="100" height="68" rx="18" fill="none" stroke="#4a4d55" stroke-width="3"/>
+</g>
+<g id="Glyph">
+<path d="M50.2  173.0 L50.2  199.0 L64.8  199.0" fill="none" stroke="#d9dce1" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M79.2  173.0 L79.2  199.0 L88.6  199.0 C98.4  199.0  98.4  185.5  88.6  185.5 L79.2  185.5 M79.2  173.0 L87.5  173.0 C96.4  173.0  96.4  185.5  87.5  185.5" fill="none" stroke="#d9dce1" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</g>
+<rect x="1058" y="20" width="100" height="118" rx="18" fill="#17181c"/>
+<g id="RightTrigger">
+<path d="M1058 138 L1158 138 L1158 256 L1058 256 Z" fill="#f2f3f5"/>
+</g>
+<g id="RightTriggerClip">
+<rect x="1058" y="20" width="100" height="118" rx="18" fill="none" stroke="#f00"/>
+</g>
+<rect x="1058" y="20" width="100" height="118" rx="18" fill="none" stroke="#4a4d55" stroke-width="3"/>
+<g id="Label">
+<path d="M1085.2  71.0 L1085.2  45.0 L1094.0  45.0 C1103.4  45.0  1103.4  59.6  1094.0  59.6 L1085.2  59.6 M1094.6  59.6 L1101.8  71.0" fill="none" stroke="#17181c" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1113.6  45.0 L1132.4  45.0 M1123.0  45.0 L1123.0  71.0" fill="none" stroke="#17181c" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1085.2  71.0 L1085.2  45.0 L1094.0  45.0 C1103.4  45.0  1103.4  59.6  1094.0  59.6 L1085.2  59.6 M1094.6  59.6 L1101.8  71.0" fill="none" stroke="#d9dce1" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1113.6  45.0 L1132.4  45.0 M1123.0  45.0 L1123.0  71.0" fill="none" stroke="#d9dce1" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g id="ButtonRB">
+<rect x="1058" y="152" width="100" height="68" rx="18" fill="#17181c"/>
+<g id="Painted">
+<rect x="1058" y="152" width="100" height="68" rx="18" fill="none" stroke="#4a4d55" stroke-width="3"/>
+</g>
+<g id="Glyph">
+<path d="M1085.2  199.0 L1085.2  173.0 L1094.0  173.0 C1103.4  173.0  1103.4  187.6  1094.0  187.6 L1085.2  187.6 M1094.6  187.6 L1101.8  199.0" fill="none" stroke="#d9dce1" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1115.2  173.0 L1115.2  199.0 L1124.6  199.0 C1134.4  199.0  1134.4  185.5  1124.6  185.5 L1115.2  185.5 M1115.2  173.0 L1123.5  173.0 C1132.4  173.0  1132.4  185.5  1123.5  185.5" fill="none" stroke="#d9dce1" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</g>
+<circle cx="240" cy="120" r="98" fill="#17181c"/>
+<circle cx="240" cy="120" r="98" fill="none" stroke="#4a4d55" stroke-width="3"/>
+<path d="M324.0 120.0 L330.0 120.0 M240.0 204.0 L240.0 210.0 M156.0 120.0 L150.0 120.0 M240.0 36.0 L240.0 30.0" fill="none" stroke="#7b7f89" stroke-width="4" stroke-linecap="round"/>
+<g id="LeftStickCore">
+<g id="ButtonL3">
+<circle cx="240" cy="120" r="52" fill="#30333a"/>
+<g id="Painted">
+<circle cx="240" cy="120" r="52" fill="none" stroke="#d9dce1" stroke-width="3.5"/>
+</g>
+</g>
+</g>
+<circle cx="940" cy="120" r="98" fill="#17181c"/>
+<circle cx="940" cy="120" r="98" fill="none" stroke="#4a4d55" stroke-width="3"/>
+<path d="M1024.0 120.0 L1030.0 120.0 M940.0 204.0 L940.0 210.0 M856.0 120.0 L850.0 120.0 M940.0 36.0 L940.0 30.0" fill="none" stroke="#7b7f89" stroke-width="4" stroke-linecap="round"/>
+<g id="RightStickCore">
+<g id="ButtonR3">
+<circle cx="940" cy="120" r="52" fill="#30333a"/>
+<g id="Painted">
+<circle cx="940" cy="120" r="52" fill="none" stroke="#d9dce1" stroke-width="3.5"/>
+</g>
+</g>
+</g>
+<g id="DPadUp">
+<path d="M424 38 C424 28 430 22 440 22 L460 22 C470 22 476 28 476 38 L476 80 C476 86 474 89 470 93 L456 107 C452 111 448 111 444 107 L430 93 C426 89 424 86 424 80 Z" fill="#17181c"/>
+<g id="Painted">
+<path d="M424 38 C424 28 430 22 440 22 L460 22 C470 22 476 28 476 38 L476 80 C476 86 474 89 470 93 L456 107 C452 111 448 111 444 107 L430 93 C426 89 424 86 424 80 Z" fill="none" stroke="#4a4d55" stroke-width="3"/>
+</g>
+<g id="Glyph">
+<path d="M450 42 L460 57 L440 57 Z" fill="#d9dce1"/>
+</g>
+</g>
+<g id="DPadRight">
+<path d="M532 94 C542 94 548 100 548 110 L548 130 C548 140 542 146 532 146 L490 146 C484 146 481 144 477 140 L463 126 C459 122 459 118 463 114 L477 100 C481 96 484 94 490 94 Z" fill="#17181c"/>
+<g id="Painted">
+<path d="M532 94 C542 94 548 100 548 110 L548 130 C548 140 542 146 532 146 L490 146 C484 146 481 144 477 140 L463 126 C459 122 459 118 463 114 L477 100 C481 96 484 94 490 94 Z" fill="none" stroke="#4a4d55" stroke-width="3"/>
+</g>
+<g id="Glyph">
+<path d="M528 120 L513 130 L513 110 Z" fill="#d9dce1"/>
+</g>
+</g>
+<g id="DPadDown">
+<path d="M476 202 C476 212 470 218 460 218 L440 218 C430 218 424 212 424 202 L424 160 C424 154 426 151 430 147 L444 133 C448 129 452 129 456 133 L470 147 C474 151 476 154 476 160 Z" fill="#17181c"/>
+<g id="Painted">
+<path d="M476 202 C476 212 470 218 460 218 L440 218 C430 218 424 212 424 202 L424 160 C424 154 426 151 430 147 L444 133 C448 129 452 129 456 133 L470 147 C474 151 476 154 476 160 Z" fill="none" stroke="#4a4d55" stroke-width="3"/>
+</g>
+<g id="Glyph">
+<path d="M450 198 L440 183 L460 183 Z" fill="#d9dce1"/>
+</g>
+</g>
+<g id="DPadLeft">
+<path d="M368 146 C358 146 352 140 352 130 L352 110 C352 100 358 94 368 94 L410 94 C416 94 419 96 423 100 L437 114 C441 118 441 122 437 126 L423 140 C419 144 416 146 410 146 Z" fill="#17181c"/>
+<g id="Painted">
+<path d="M368 146 C358 146 352 140 352 130 L352 110 C352 100 358 94 368 94 L410 94 C416 94 419 96 423 100 L437 114 C441 118 441 122 437 126 L423 140 C419 144 416 146 410 146 Z" fill="none" stroke="#4a4d55" stroke-width="3"/>
+</g>
+<g id="Glyph">
+<path d="M372 120 L387 110 L387 130 Z" fill="#d9dce1"/>
+</g>
+</g>
+<g id="ButtonBack">
+<rect x="560" y="60" width="60" height="48" rx="16" fill="#17181c"/>
+<g id="Painted">
+<rect x="560" y="60" width="60" height="48" rx="16" fill="none" stroke="#4a4d55" stroke-width="3"/>
+</g>
+<g id="Glyph">
+<path d="M581 86 L577 86 L577 73 L592 73 L592 77" fill="none" stroke="#d9dce1" stroke-width="3.5"/>
+<rect x="585" y="81" width="18" height="13" rx="2" fill="none" stroke="#d9dce1" stroke-width="3.5"/>
+</g>
+</g>
+<g id="ButtonStart">
+<rect x="560" y="132" width="60" height="48" rx="16" fill="#17181c"/>
+<g id="Painted">
+<rect x="560" y="132" width="60" height="48" rx="16" fill="none" stroke="#4a4d55" stroke-width="3"/>
+</g>
+<g id="Glyph">
+<path d="M577 147 L603 147 M577 156 L603 156 M577 165 L603 165" fill="none" stroke="#d9dce1" stroke-width="3.5" stroke-linecap="round"/>
+</g>
+</g>
+<g id="ButtonY">
+<circle cx="730" cy="60" r="38" fill="#17181c"/>
+<g id="Painted">
+<circle cx="730" cy="60" r="38" fill="none" stroke="#4a4d55" stroke-width="3"/>
+</g>
+<g id="Glyph">
+<path d="M717.1  43.0 L730.0  60.7 L742.9  43.0 M730.0  60.7 L730.0  77.0" fill="none" stroke="#f2d13c" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</g>
+<g id="ButtonX">
+<circle cx="670" cy="120" r="38" fill="#17181c"/>
+<g id="Painted">
+<circle cx="670" cy="120" r="38" fill="none" stroke="#4a4d55" stroke-width="3"/>
+</g>
+<g id="Glyph">
+<path d="M657.8  103.0 L682.2  137.0 M682.2  103.0 L657.8  137.0" fill="none" stroke="#3fa2f7" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</g>
+<g id="ButtonB">
+<circle cx="790" cy="120" r="38" fill="#17181c"/>
+<g id="Painted">
+<circle cx="790" cy="120" r="38" fill="none" stroke="#4a4d55" stroke-width="3"/>
+</g>
+<g id="Glyph">
+<path d="M779.8  103.0 L779.8  137.0 L792.0  137.0 C805.0  137.0  805.0  119.3  792.0  119.3 L779.8  119.3 M779.8  103.0 L790.7  103.0 C802.2  103.0  802.2  119.3  790.7  119.3" fill="none" stroke="#f25c5c" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</g>
+<g id="ButtonA">
+<circle cx="730" cy="180" r="38" fill="#17181c"/>
+<g id="Painted">
+<circle cx="730" cy="180" r="38" fill="none" stroke="#4a4d55" stroke-width="3"/>
+</g>
+<g id="Glyph">
+<path d="M716.4  197.0 L730.0  163.0 L743.6  197.0 M721.2  185.4 L738.8  185.4" fill="none" stroke="#5fcf55" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</g>
+</svg>

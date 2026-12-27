@@ -14,12 +14,13 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, FindWindowW, HTTRANSPARENT, HWND_TOPMOST,
-    MA_NOACTIVATE, MONITORINFOF_PRIMARY, PostMessageW, RegisterClassExW, SPI_SETWORKAREA, SW_HIDE,
-    SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowDisplayAffinity,
-    SetWindowPos, ShowWindow, WDA_EXCLUDEFROMCAPTURE, WDA_NONE, WM_APP, WM_DISPLAYCHANGE,
-    WM_DPICHANGED, WM_MOUSEACTIVATE, WM_NCHITTEST, WM_SETTINGCHANGE, WNDCLASSEXW, WS_EX_LAYERED,
-    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
+    ASFW_ANY, AllowSetForegroundWindow, CreateWindowExW, DefWindowProcW, DestroyWindow,
+    FindWindowW, HTTRANSPARENT, HWND_TOPMOST, MA_NOACTIVATE, MONITORINFOF_PRIMARY, PostMessageW,
+    RegisterClassExW, SPI_SETWORKAREA, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE,
+    SWP_NOSIZE, SetWindowDisplayAffinity, SetWindowPos, ShowWindow, WDA_EXCLUDEFROMCAPTURE,
+    WDA_NONE, WM_APP, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_MOUSEACTIVATE, WM_NCHITTEST,
+    WM_SETTINGCHANGE, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+    WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
 };
 use windows::core::BOOL;
 use windows::core::{PCWSTR, w};
@@ -46,8 +47,15 @@ pub fn take_open_window_requested() -> bool {
     OPEN_WINDOW_REQUESTED.swap(false, Ordering::Relaxed)
 }
 
+/// Lets the app window come to the front. Windows allows that only to the process the user just
+/// clicked, so that process passes its right on; otherwise the window opens behind the others.
+pub fn pass_on_focus() {
+    let _ = unsafe { AllowSetForegroundWindow(ASFW_ANY) };
+}
+
 /// From a second launch: asks the running overlay to open the app window.
 pub fn request_open_window() {
+    pass_on_focus();
     unsafe {
         if let Ok(hwnd) = FindWindowW(CLASS_NAME, None) {
             let _ = PostMessageW(Some(hwnd), WM_OPEN_WINDOW_REQUEST, WPARAM(0), LPARAM(0));

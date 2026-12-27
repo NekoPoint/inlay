@@ -19,6 +19,9 @@ toggle_hotkey = "Ctrl+Alt+F12"
 
 # Open the app window when Inlay starts.
 show_window_at_start = false
+
+# Language of the app window and the tray: "en", "ru" or "es". Empty = as in Windows.
+language = ""
 "#;
 
 #[derive(Debug, Deserialize)]
@@ -26,6 +29,8 @@ show_window_at_start = false
 pub struct Settings {
     pub toggle_hotkey: String,
     pub show_window_at_start: bool,
+    /// `lang` code; empty = as in Windows.
+    pub language: String,
 }
 
 impl Default for Settings {
@@ -33,6 +38,7 @@ impl Default for Settings {
         Self {
             toggle_hotkey: DEFAULT_HOTKEY.to_owned(),
             show_window_at_start: false,
+            language: String::new(),
         }
     }
 }
@@ -66,6 +72,10 @@ impl Settings {
             .replace(
                 "show_window_at_start = false",
                 &format!("show_window_at_start = {}", self.show_window_at_start),
+            )
+            .replace(
+                "language = \"\"",
+                &format!("language = {}", toml::Value::String(self.language.clone())),
             );
         std::fs::write(dir.join(SETTINGS_FILE), text).context("write settings.toml")
     }
@@ -189,6 +199,7 @@ mod tests {
             let settings = Settings {
                 toggle_hotkey: hotkey.into(),
                 show_window_at_start: at_start,
+                language: "ru".into(),
             };
             settings.save(&dir).unwrap();
             let text = std::fs::read_to_string(dir.join(SETTINGS_FILE)).unwrap();

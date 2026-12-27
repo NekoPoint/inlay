@@ -1,6 +1,8 @@
 //! "Set up OBS": builds Inlay's scenes in a running OBS over its WebSocket server (protocol 5).
 //! Only scenes and sources named `Inlay …` are touched.
 
+use crate::lang::t;
+use crate::tr;
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::time::Duration;
 
@@ -44,10 +46,13 @@ pub fn server_config() -> Result<(u16, String)> {
         .context("no APPDATA")?
         .join("obs-studio/plugin_config/obs-websocket/config.json");
     let text = std::fs::read_to_string(path)
-        .context("OBS settings not found: start OBS once, then try again")?;
+        .context(t("OBS settings not found: start OBS once, then try again"))?;
     let config: Value = serde_json::from_str(&text).context("OBS WebSocket settings")?;
     if config["server_enabled"] != true {
-        bail!("The WebSocket server of OBS is off. {ENABLE_HINT} Then press the button again.");
+        bail!(tr!(
+            "The WebSocket server of OBS is off. {} Then press the button again.",
+            t(ENABLE_HINT)
+        ));
     }
     let port = config["server_port"].as_u64().unwrap_or(4455) as u16;
     let password = config["server_password"].as_str().unwrap_or_default();
@@ -70,7 +75,7 @@ impl Obs {
     fn connect(port: u16, password: &str) -> Result<Self> {
         let address = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
         let stream = TcpStream::connect_timeout(&address, Duration::from_secs(2))
-            .with_context(|| format!("OBS doesn't answer: is it running? {ENABLE_HINT}"))?;
+            .with_context(|| tr!("OBS doesn't answer: is it running? {}", t(ENABLE_HINT)))?;
         stream.set_read_timeout(Some(Duration::from_secs(5)))?;
         stream.set_write_timeout(Some(Duration::from_secs(5)))?;
         let (socket, _) = tungstenite::client(format!("ws://127.0.0.1:{port}"), stream)
@@ -83,7 +88,11 @@ impl Obs {
             identify["authentication"] = authentication(password, salt, challenge).into();
         }
         obs.send(json!({ "op": 1, "d": identify }))?;
-        anyhow::ensure!(obs.receive()?["op"] == 2, "OBS refused the password");
+        anyhow::ensure!(
+            obs.receive()?["op"] == 2,
+            "{}",
+            t("OBS refused the password")
+        );
         Ok(obs)
     }
 
@@ -97,7 +106,9 @@ impl Obs {
         loop {
             match self.socket.read().context("read from OBS")? {
                 Message::Text(text) => return serde_json::from_str(&text).context("OBS answer"),
-                Message::Close(_) => bail!("OBS closed the connection (wrong password?)"),
+                Message::Close(_) => {
+                    bail!(t("OBS closed the connection (wrong password?)").to_owned())
+                }
                 _ => {}
             }
         }
@@ -208,7 +219,9 @@ impl Obs {
                     .is_some_and(|(_, rest)| rest.is_empty() || rest.starts_with(' '))
             })
             .map(|item| item["itemValue"].clone())
-            .context("OBS doesn't list this monitor; choose it by hand in the source's properties")
+            .context(t(
+                "OBS doesn't list this monitor; choose it by hand in the source's properties",
+            ))
     }
 }
 

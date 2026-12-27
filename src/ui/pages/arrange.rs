@@ -2,6 +2,8 @@
 //! or drag single keys and key groups, drawn by the overlay's own renderer. Positions are saved in the profile in logical px (`at` on a
 //! widget, `key_offsets` on the keyboard), so monitor size and Windows scaling don't change them.
 
+use crate::lang::t;
+use crate::tr;
 use std::time::{Duration, Instant};
 
 use egui::epaint::StrokeKind;
@@ -279,9 +281,9 @@ impl ArrangeState {
             ui.set_min_height(30.0);
             let ready = self.in_step(&profile["layout"]);
             ui.add_enabled_ui(ready, |ui| {
-                ui.menu_button("+ Add", |ui| {
+                ui.menu_button(t("+ Add"), |ui| {
                     for (name, _) in &forms.widgets {
-                        if ui.button(humanize(name)).clicked() {
+                        if ui.button(t(&humanize(name))).clicked() {
                             self.add_widget(profile, name);
                             ui.close();
                         }
@@ -291,42 +293,44 @@ impl ArrangeState {
             ui.add_space(S3);
             let undo = ui
                 .add_enabled(!self.undo.is_empty(), tool_button(icon::UNDO, TEXT))
-                .on_hover_text("Undo (Ctrl+Z)");
+                .on_hover_text(t("Undo (Ctrl+Z)"));
             if undo.clicked() {
                 self.step(profile, true);
             }
             let redo = ui
                 .add_enabled(!self.redo.is_empty(), tool_button(icon::REDO, TEXT))
-                .on_hover_text("Redo (Ctrl+Y)");
+                .on_hover_text(t("Redo (Ctrl+Y)"));
             if redo.clicked() {
                 self.step(profile, false);
             }
             ui.add_space(S3);
             ui.add(toggle(&mut self.grid));
-            ui.label("Grid");
+            ui.label(t("Grid"));
             ui.add_space(S2);
             ui.add(toggle(&mut self.snap))
-                .on_hover_text("Snap to the grid and to other items' edges and centers");
-            ui.label("Snap");
+                .on_hover_text(t("Snap to the grid and to other items' edges and centers"));
+            ui.label(t("Snap"));
             ui.add_space(S3);
             if ui
                 .add(toggle(&mut self.pro))
-                .on_hover_text("Set up every key and mouse button on its own")
+                .on_hover_text(t("Set up every key and mouse button on its own"))
                 .changed()
                 && !self.pro
             {
                 self.keys = false;
                 self.picked.clear();
             }
-            ui.label("Pro mode");
+            ui.label(t("Pro mode"));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let layout = &profile["layout"];
                 let reset = ui
                     .add_enabled(
                         has_positions(layout),
-                        icon_button(icon::RESET, "Reset layout"),
+                        icon_button(icon::RESET, t("Reset layout")),
                     )
-                    .on_hover_text("Back to the automatic arrangement, every key in its place");
+                    .on_hover_text(t(
+                        "Back to the automatic arrangement, every key in its place",
+                    ));
                 if reset.clicked() {
                     self.record(profile);
                     clear_positions(&mut profile["layout"]);
@@ -346,17 +350,17 @@ impl ArrangeState {
                 return;
             }
             ui.label(
-                RichText::new("Add at least one widget: an empty layout can't be shown or saved.")
-                    .color(DANGER),
+                RichText::new(t(
+                    "Add at least one widget: an empty layout can't be shown or saved.",
+                ))
+                .color(DANGER),
             );
             return;
         }
         if self.moved_overlay {
             let [x, y] = pair(&profile["offset"]).unwrap_or([20.0, 20.0]);
             ui.label(
-                muted(format!(
-                    "Everything moved together, so the overlay moved on your screen: offset {x} , {y}."
-                ))
+                muted(tr!("Everything moved together, so the overlay moved on your screen: offset {} , {}.", x, y))
                 .size(SMALL),
             );
         }
@@ -372,7 +376,7 @@ impl ArrangeState {
             ui.painter().text(
                 rect.center(),
                 egui::Align2::CENTER_CENTER,
-                "Rendering…",
+                t("Rendering…"),
                 egui::FontId::proportional(SMALL),
                 MUTED,
             );
@@ -649,7 +653,7 @@ impl ArrangeState {
                     painter.text(
                         at.center(),
                         egui::Align2::CENTER_CENTER,
-                        humanize(name),
+                        t(&humanize(name)),
                         egui::FontId::proportional(SMALL),
                         MUTED,
                     );
@@ -696,9 +700,9 @@ impl ArrangeState {
         ui.add_space(S1);
         ui.label(
             muted(if self.keys {
-                "Drag a key, or switch to Group to move its whole group. Esc goes back to widgets."
+                t("Drag a key, or switch to Group to move its whole group. Esc goes back to widgets.")
             } else {
-                "Click a widget for its options, drag to move. Shift-click or drag a frame to select several. Double-click the keyboard to move its keys."
+                t("Click a widget for its options, drag to move. Shift-click or drag a frame to select several. Double-click the keyboard to move its keys.")
             })
             .size(SMALL),
         );
@@ -792,7 +796,7 @@ impl ArrangeState {
             return;
         }
         let Some(i) = self.selected.filter(|i| *i < self.placements.len()) else {
-            ui.label(muted("Click a widget to change it."));
+            ui.label(muted(t("Click a widget to change it.")));
             return;
         };
         let paths = widget_paths(&profile["layout"]);
@@ -802,14 +806,14 @@ impl ArrangeState {
         let node = tree::get(&profile["layout"], &path)
             .cloned()
             .unwrap_or(Value::Null);
-        let name = humanize(node["widget"].as_str().unwrap_or_default());
+        let name = t(&humanize(node["widget"].as_str().unwrap_or_default())).to_owned();
         if self.keys {
-            self.key_inspector(ui, profile, &path, &name, forms);
+            self.key_inspector(ui, profile, &path, forms);
             return;
         }
         ui.label(semibold(&name, HEADING));
         let rect = self.placements[i].rect;
-        ui.label(muted(format!("{} × {} px", rect[2].round(), rect[3].round())).size(SMALL));
+        ui.label(muted(tr!("{} × {} px", rect[2].round(), rect[3].round())).size(SMALL));
         ui.add_space(S2);
         let mut at = pair(&node["at"]).unwrap_or([rect[0], rect[1]]);
         let (mut changed, mut start) = (false, false);
@@ -844,7 +848,10 @@ impl ArrangeState {
         }
         if !self.placements[i].parts.is_empty() {
             ui.add_space(S2);
-            if ui.add(icon_button(icon::KEYBOARD, "Move keys")).clicked() {
+            if ui
+                .add(icon_button(icon::KEYBOARD, t("Move keys")))
+                .clicked()
+            {
                 self.keys = true;
                 self.key = None;
             }
@@ -858,7 +865,7 @@ impl ArrangeState {
         ui.add_space(S3);
         let ready = self.in_step(&profile["layout"]);
         if ui
-            .add_enabled(ready, icon_button(icon::CLOSE, "Delete widget"))
+            .add_enabled(ready, icon_button(icon::CLOSE, t("Delete widget")))
             .clicked()
         {
             self.remove_widget(profile, i);
@@ -881,7 +888,7 @@ impl ArrangeState {
         match (forms.widget(&name), node.as_object_mut()) {
             (Some(specs), Some(map)) => fields::form(ui, ("widget", path), specs, map, |_| None),
             _ => {
-                ui.label(RichText::new(format!("Unknown widget \"{name}\".")).color(DANGER));
+                ui.label(RichText::new(tr!("Unknown widget \"{}\".", name)).color(DANGER));
             }
         }
         if self.track(profile, before) {
@@ -902,16 +909,16 @@ impl ArrangeState {
         let (mut resized, mut faded) = (false, false);
         ui.spacing_mut().slider_width = 150.0;
         ui.horizontal(|ui| {
-            ui.label("Size");
+            ui.label(t("Size"));
             let slider = egui::Slider::new(&mut size, 30..=300).suffix("%");
             resized = ui.add(slider).changed();
         });
         ui.horizontal(|ui| {
-            ui.label("Opacity");
+            ui.label(t("Opacity"));
             let slider = egui::Slider::new(&mut opacity, 10..=100).suffix("%");
             faded = ui
                 .add(slider)
-                .on_hover_text("100 % = nothing shows through")
+                .on_hover_text(t("100 % = nothing shows through"))
                 .changed();
         });
         let before = profile["layout"].clone();
@@ -947,7 +954,7 @@ impl ArrangeState {
         };
         let mut changed = false;
         ui.horizontal_wrapped(|ui| {
-            ui.label("Show on");
+            ui.label(t("Show on"));
             for monitor in 0..self.screens {
                 let mut on = list.contains(&monitor);
                 // Unticking the last one would be Delete.
@@ -955,7 +962,7 @@ impl ArrangeState {
                 if ui
                     .add_enabled(
                         !last,
-                        egui::Checkbox::new(&mut on, format!("Screen {}", monitor + 1)),
+                        egui::Checkbox::new(&mut on, tr!("Screen {}", monitor + 1)),
                     )
                     .changed()
                 {
@@ -978,14 +985,14 @@ impl ArrangeState {
     /// What several widgets can be set to at once.
     fn group_inspector(&mut self, ui: &mut Ui, profile: &mut Value) {
         let list = self.selection();
-        ui.label(semibold(format!("{} widgets", list.len()), HEADING));
-        ui.label(muted("Drag any of them to move them together.").size(SMALL));
+        ui.label(semibold(tr!("{} widgets", list.len()), HEADING));
+        ui.label(muted(t("Drag any of them to move them together.")).size(SMALL));
         ui.add_space(S2);
         self.size_and_opacity(ui, profile, &list);
         ui.add_space(S3);
         let ready = self.in_step(&profile["layout"]);
         if ui
-            .add_enabled(ready, icon_button(icon::CLOSE, "Delete widgets"))
+            .add_enabled(ready, icon_button(icon::CLOSE, t("Delete widgets")))
             .clicked()
         {
             self.remove_selected(profile);
@@ -1007,7 +1014,7 @@ impl ArrangeState {
     fn key_options(&mut self, ui: &mut Ui, profile: &mut Value, path: &[usize], forms: &Forms) {
         let names = self.selected_keys();
         let Some(first) = self.key.clone().filter(|_| !names.is_empty()) else {
-            ui.label(muted("Click a key to set it up. Shift-click picks several.").size(SMALL));
+            ui.label(muted(t("Click a key to set it up. Shift-click picks several.")).size(SMALL));
             return;
         };
         let before = profile["layout"].clone();
@@ -1091,18 +1098,11 @@ impl ArrangeState {
         self.keys = false;
     }
 
-    fn key_inspector(
-        &mut self,
-        ui: &mut Ui,
-        profile: &mut Value,
-        path: &[usize],
-        name: &str,
-        forms: &Forms,
-    ) {
-        ui.label(semibold(format!("{name} keys"), HEADING));
+    fn key_inspector(&mut self, ui: &mut Ui, profile: &mut Value, path: &[usize], forms: &Forms) {
+        ui.label(semibold(t("Keyboard keys"), HEADING));
         ui.add_space(S2);
         let mut mode = self.groups as usize;
-        if segmented(ui, &mut mode, &["Key", "Group"]) {
+        if segmented(ui, &mut mode, &[t("Key"), t("Group")]) {
             self.groups = mode == 1;
         }
         ui.add_space(S2);
@@ -1114,22 +1114,22 @@ impl ArrangeState {
         if let Some(key) = self.key.clone() {
             let selected = self.selected_keys();
             let title = if self.picked.len() > 1 {
-                format!("{} keys", self.picked.len())
+                tr!("{} keys", self.picked.len())
             } else if self.groups {
-                format!("{} · {} keys", keys::group(&key), selected.len())
+                tr!("{} · {} keys", t(keys::group(&key)), selected.len())
             } else {
                 key.clone()
             };
             ui.label(RichText::new(title).color(TEXT));
             let moved =
                 pair(&offsets.get(&key).cloned().unwrap_or(Value::Null)).unwrap_or([0.0, 0.0]);
-            ui.label(muted(format!("Moved {} , {} px", moved[0], moved[1])).size(SMALL));
+            ui.label(muted(tr!("Moved {} , {} px", moved[0], moved[1])).size(SMALL));
             ui.add_space(S2);
             let any = selected.iter().any(|k| offsets.contains_key(k));
             let label = if selected.len() > 1 {
-                "Put these keys back"
+                t("Put these keys back")
             } else {
-                "Put this key back"
+                t("Put this key back")
             };
             if ui
                 .add_enabled(any, icon_button(icon::RESET, label))
@@ -1139,13 +1139,13 @@ impl ArrangeState {
                 set_key_offsets(&mut profile["layout"], path, &selected, None);
             }
         } else {
-            ui.label(muted("Click a key to select it."));
+            ui.label(muted(t("Click a key to select it.")));
         }
         ui.add_space(S2);
         if ui
             .add_enabled(
                 !offsets.is_empty(),
-                icon_button(icon::RESET, "Put all keys back"),
+                icon_button(icon::RESET, t("Put all keys back")),
             )
             .clicked()
         {
@@ -1158,7 +1158,11 @@ impl ArrangeState {
             self.key_options(ui, profile, path, forms);
         }
         ui.add_space(S2);
-        let done = if self.pro { "Keyboard options" } else { "Done" };
+        let done = if self.pro {
+            t("Keyboard options")
+        } else {
+            t("Done")
+        };
         if ui.button(done).clicked() {
             self.keys = false;
             self.key = None;

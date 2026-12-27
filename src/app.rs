@@ -1,5 +1,7 @@
 //! winit application: owns window, tray and the active profile's scene; redraws on input, animates, idles otherwise.
 
+use crate::lang::t;
+use crate::tr;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::time::{Duration, Instant};
@@ -185,6 +187,8 @@ impl App {
     }
 
     fn init(&mut self, event_loop: &ActiveEventLoop) -> Result<()> {
+        self.settings = Settings::load_or_create(&self.app_dir);
+        crate::lang::set(&self.settings.language);
         self.tray = Some(Tray::create()?);
         if let Some(mhz) = event_loop
             .primary_monitor()
@@ -205,7 +209,6 @@ impl App {
         self.cursor
             .set_hidden_from_capture(self.state.hide_from_capture);
 
-        self.settings = Settings::load_or_create(&self.app_dir);
         let hotkey = self.settings.toggle_hotkey.clone();
         if let Err(e) = self.set_hotkey(&hotkey) {
             // Usually: taken by another app, or a typo in settings.toml.
@@ -345,15 +348,15 @@ impl App {
 
         if let Err(e) = self.check_profile(&default) {
             tracing::error!("{DEFAULT_PROFILE} can't be loaded: {e:#}");
-            let text = format!(
+            let text = tr!(
                 "The default profile can't be loaded:\n{}\n\n{}\n\n\
                  Replace it with the original default profile?\n\
                  Yes: your file is kept as a .bak backup next to it.\n\
                  No: close Inlay so you can fix the file.",
                 default.display(),
-                short_error(&e),
+                short_error(&e)
             );
-            if !dialog::ask_yes_no("Inlay: default profile is broken", &text) {
+            if !dialog::ask_yes_no(t("Inlay: default profile is broken"), &text) {
                 tracing::info!("closing: the user kept the broken {DEFAULT_PROFILE}");
                 return Ok(false);
             }
@@ -532,7 +535,7 @@ impl App {
                 tracing::error!("app window: {e:#}");
                 dialog::error(
                     "Inlay",
-                    &format!("The app window can't open:\n{}", short_error(&e)),
+                    &tr!("The app window can't open:\n{}", short_error(&e)),
                 );
             }
         }
@@ -559,6 +562,7 @@ impl App {
             hide_from_capture: self.state.hide_from_capture,
             obs_url: self.browser.as_ref().map(|_| BrowserSource::url()),
             show_window_at_start: self.settings.show_window_at_start,
+            language: self.settings.language.clone(),
             screens: self.state.screens.clone(),
             cursor: self.state.cursor,
             main_monitor: self.scene.as_ref().map_or(0, |s| s.monitor),
@@ -589,6 +593,16 @@ impl App {
             }
             ToOverlay::SetShowWindowAtStart(show) => {
                 self.settings.show_window_at_start = show;
+                let saved = self.settings.save(&self.app_dir);
+                self.send_status();
+                saved
+            }
+            ToOverlay::SetLanguage(code) => {
+                crate::lang::set(&code);
+                self.settings.language = code;
+                if let Some(tray) = &self.tray {
+                    tray.refresh_texts();
+                }
                 let saved = self.settings.save(&self.app_dir);
                 self.send_status();
                 saved
@@ -718,7 +732,7 @@ impl App {
                 self.hotkey = Some(old);
             }
             return Err(anyhow::anyhow!("{e}"))
-                .with_context(|| format!("{spec} can't be used (another app may have it)"));
+                .with_context(|| tr!("{} can't be used (another app may have it)", spec));
         }
         self.hotkey = new;
         self.settings.toggle_hotkey = spec.to_owned();

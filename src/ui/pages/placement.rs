@@ -1,5 +1,7 @@
 //! Placement card: anchor on a mini screen, monitor, and the profile's own settings.
 
+use crate::lang::t;
+use crate::tr;
 use egui::epaint::StrokeKind;
 use egui::{Rect, Sense, Stroke, Ui, pos2, vec2};
 use serde_json::Value;
@@ -18,13 +20,13 @@ const ANCHORS: [(&str, f32, f32); 5] = [
 
 pub fn show(ui: &mut Ui, profile: &mut Value, forms: &Forms, host: &HostView) {
     let Some(map) = profile.as_object_mut() else {
-        card(ui, "Placement", |ui| {
-            ui.label(muted("This profile is not a table."))
+        card(ui, t("Placement"), |ui| {
+            ui.label(muted(t("This profile is not a table.")))
         });
         return;
     };
-    card(ui, "Placement", |ui| {
-        fields::row(ui, "Anchor", |ui| {
+    card(ui, t("Placement"), |ui| {
+        fields::row(ui, t("Anchor"), |ui| {
             let current = map
                 .get("anchor")
                 .and_then(Value::as_str)
@@ -33,16 +35,16 @@ pub fn show(ui: &mut Ui, profile: &mut Value, forms: &Forms, host: &HostView) {
                 map.insert("anchor".into(), anchor.into());
             }
         });
-        fields::row(ui, "Monitor", |ui| {
+        fields::row(ui, t("Monitor"), |ui| {
             let current = map.get("monitor").and_then(Value::as_u64).unwrap_or(0) as usize;
             let label = |i: usize| match host.monitors.get(i) {
                 Some(m) => format!(
                     "#{i} · {}×{}{}",
                     m.bounds[2] - m.bounds[0],
                     m.bounds[3] - m.bounds[1],
-                    if m.primary { " · primary" } else { "" }
+                    if m.primary { t(" · primary") } else { "" }
                 ),
-                None => format!("#{i} (not connected: falls back to primary)"),
+                None => tr!("#{} (not connected: falls back to primary)", i),
             };
             super::combo("monitor")
                 .width(ui.available_width().min(240.0))

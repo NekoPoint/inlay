@@ -1,5 +1,7 @@
 //! Clickable keyboard for `hidden_keys`.
 
+use crate::lang::t;
+use crate::tr;
 use std::sync::OnceLock;
 
 use egui::epaint::StrokeKind;
@@ -81,17 +83,18 @@ pub fn picker(ui: &mut Ui, preset: &str, hidden: &mut Vec<String>) -> bool {
         .count();
 
     ui.horizontal_wrapped(|ui| {
-        ui.label(muted(format!(
-            "Click keys to hide or show them. {shown} of {} shown.",
+        ui.label(muted(tr!(
+            "Click keys to hide or show them. {} of {} shown.",
+            shown,
             layout.keys.len()
         )));
         if ui
-            .add_enabled(!hidden.is_empty(), egui::Button::new("Show all"))
+            .add_enabled(!hidden.is_empty(), egui::Button::new(t("Show all")))
             .clicked()
         {
             hidden.clear();
         }
-        if ui.button("Hide all").clicked() {
+        if ui.button(t("Hide all")).clicked() {
             for key in &layout.keys {
                 if !is_hidden(hidden, &key.name) {
                     hidden.push(key.name.clone());
@@ -113,11 +116,12 @@ pub fn picker(ui: &mut Ui, preset: &str, hidden: &mut Vec<String>) -> bool {
             }
             let on = keys.iter().filter(|k| !is_hidden(hidden, k)).count();
             let all = on == keys.len();
-            let text = format!("{name}  {on}/{}", keys.len());
+            let title = t(name);
+            let text = format!("{title}  {on}/{}", keys.len());
             let hint = if all {
-                "Hide this group"
+                t("Hide this group")
             } else {
-                "Show this group"
+                t("Show this group")
             };
             if ui.selectable_label(all, text).on_hover_text(hint).clicked() {
                 if all {
@@ -164,14 +168,11 @@ pub fn picker(ui: &mut Ui, preset: &str, hidden: &mut Vec<String>) -> bool {
             text,
         );
         let state = if off {
-            "hidden — click to show"
+            tr!("{}: hidden — click to show", key.name)
         } else {
-            "shown — click to hide"
+            tr!("{}: shown — click to hide", key.name)
         };
-        if response
-            .on_hover_text(format!("{}: {state}", key.name))
-            .clicked()
-        {
+        if response.on_hover_text(state).clicked() {
             if off {
                 hidden.retain(|h| h != &key.name);
             } else {

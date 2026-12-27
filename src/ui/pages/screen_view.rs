@@ -4,6 +4,8 @@
 //! In the profile: a widget lists its monitors in `screens`, keeps what another monitor does
 //! differently in `screen."1"`, and `monitors."1"` does the same for placement.
 
+use crate::lang::t;
+use crate::tr;
 use egui::Ui;
 use serde_json::{Map, Value, json};
 
@@ -312,9 +314,9 @@ pub fn bar(ui: &mut Ui, screen: &mut Option<usize>, profile: &mut Value, host: &
     let names: Vec<String> = (0..count)
         .map(|i| {
             if i == main {
-                format!("Screen {} (main)", i + 1)
+                tr!("Screen {} (main)", i + 1)
             } else {
-                format!("Screen {}", i + 1)
+                tr!("Screen {}", i + 1)
             }
         })
         .collect();
@@ -324,19 +326,19 @@ pub fn bar(ui: &mut Ui, screen: &mut Option<usize>, profile: &mut Value, host: &
         ui.add_space(S3);
         if current == main {
             ui.label(
-                egui::RichText::new("What you change here is what every screen starts from.")
+                egui::RichText::new(t("What you change here is what every screen starts from."))
                     .color(MUTED)
                     .size(SMALL),
             );
         } else {
             ui.label(
-                egui::RichText::new("Changes here stay on this screen.")
+                egui::RichText::new(t("Changes here stay on this screen."))
                     .color(MUTED)
                     .size(SMALL),
             );
             let own = view(profile, current) != view(&stripped(profile, current), current);
             if ui
-                .add_enabled(own, egui::Button::new("Same as main screen"))
+                .add_enabled(own, egui::Button::new(t("Same as main screen")))
                 .clicked()
             {
                 reset(profile, current);
@@ -346,11 +348,11 @@ pub fn bar(ui: &mut Ui, screen: &mut Option<usize>, profile: &mut Value, host: &
     if current != main && paths(&view(profile, current)["layout"]).is_empty() {
         ui.add_space(S2);
         ui.horizontal_wrapped(|ui| {
-            ui.label(format!(
+            ui.label(tr!(
                 "Screen {} is empty. Add widgets with + Add, or",
                 current + 1
             ));
-            if ui.button("show the same as the main screen").clicked() {
+            if ui.button(t("show the same as the main screen")).clicked() {
                 copy_main(profile, current);
             }
         });

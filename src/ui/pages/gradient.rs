@@ -1,5 +1,7 @@
 //! Gradient stops on a bar: click to add, drag inner stops, edit the selected one below.
 
+use crate::lang::t;
+use crate::tr;
 use egui::epaint::{Mesh, StrokeKind};
 use egui::{Align2, Color32, FontId, Id, Pos2, Rect, Sense, Stroke, Ui, Vec2, pos2, vec2};
 use serde_json::{Value, json};
@@ -71,8 +73,8 @@ pub fn editor(ui: &mut Ui, id: Id, values: &mut Vec<Value>) -> bool {
     stops.sort_by(|a, b| a.at.total_cmp(&b.at));
     let before = stops.clone();
     if stops.is_empty() {
-        ui.label(muted("No stops."));
-        if ui.button("Add a stop").clicked() {
+        ui.label(muted(t("No stops.")));
+        if ui.button(t("Add a stop")).clicked() {
             values.push(
                 Stop {
                     at: 0.0,
@@ -136,7 +138,7 @@ pub fn editor(ui: &mut Ui, id: Id, values: &mut Vec<Value>) -> bool {
     {
         add_at = Some(value_at(p.x));
     }
-    bar.on_hover_text("Click to add a stop");
+    bar.on_hover_text(t("Click to add a stop"));
 
     let n = stops.len();
     for i in 0..n {
@@ -163,9 +165,9 @@ pub fn editor(ui: &mut Ui, id: Id, values: &mut Vec<Value>) -> bool {
             StrokeKind::Outside,
         );
         let tip = if fixed {
-            format!("{} (end stop: set its value below)", tidy(stops[i].at))
+            tr!("{} (end stop: set its value below)", tidy(stops[i].at))
         } else {
-            format!("{} — drag to move", tidy(stops[i].at))
+            tr!("{} — drag to move", tidy(stops[i].at))
         };
         response.on_hover_text(tip);
     }
@@ -197,14 +199,14 @@ pub fn editor(ui: &mut Ui, id: Id, values: &mut Vec<Value>) -> bool {
     if let Some(stop) = stops.get_mut(selected) {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().slider_width = 120.0;
-            ui.label("at");
+            ui.label(t("at"));
             ui.add(
                 egui::DragValue::new(&mut stop.at)
                     .speed(step)
                     .max_decimals(4),
             );
             ui.color_edit_button_srgb(&mut stop.rgb);
-            ui.label("opacity");
+            ui.label(t("opacity"));
             let mut o = stop.opacity.unwrap_or(1.0);
             if ui
                 .add(egui::Slider::new(&mut o, 0.0..=1.0).step_by(0.01))
@@ -213,8 +215,8 @@ pub fn editor(ui: &mut Ui, id: Id, values: &mut Vec<Value>) -> bool {
                 stop.opacity = Some(o);
             }
             remove = ui
-                .add_enabled(n > 1, egui::Button::new("Remove"))
-                .on_hover_text("Remove this stop")
+                .add_enabled(n > 1, egui::Button::new(t("Remove")))
+                .on_hover_text(t("Remove this stop"))
                 .clicked();
         });
     }
@@ -223,7 +225,7 @@ pub fn editor(ui: &mut Ui, id: Id, values: &mut Vec<Value>) -> bool {
         selected = selected.saturating_sub(1);
     }
     ui.label(
-        muted(format!(
+        muted(tr!(
             "Click the bar to add a stop. Stop {} of {} selected.",
             selected + 1,
             stops.len()

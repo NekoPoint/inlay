@@ -6,7 +6,7 @@ pub mod gradient;
 pub mod svg;
 pub mod text;
 
-use tiny_skia::{Color, Path, PathBuilder, Pixmap};
+use tiny_skia::{Path, PathBuilder, Pixmap};
 
 /// Highlights under the base layer, each at its own opacity, into `out` (same size).
 pub fn composite_layers(
@@ -77,16 +77,17 @@ pub fn rounded_rect(x: f32, y: f32, w: f32, h: f32, r: f32) -> Option<Path> {
     pb.finish()
 }
 
-/// `#RRGGBB` → color with the given alpha (0..=1).
-pub fn rgb(hex: u32, alpha: f32) -> Color {
-    let channel = |shift: u32| ((hex >> shift) & 0xFF) as f32 / 255.0;
-    Color::from_rgba(channel(16), channel(8), channel(0), alpha.clamp(0.0, 1.0))
-        .unwrap_or(Color::TRANSPARENT)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tiny_skia::Color;
+
+    /// `#RRGGBB` → color with the given alpha (0..=1).
+    fn rgb(hex: u32, alpha: f32) -> Color {
+        let channel = |shift: u32| ((hex >> shift) & 0xFF) as f32 / 255.0;
+        Color::from_rgba(channel(16), channel(8), channel(0), alpha.clamp(0.0, 1.0))
+            .unwrap_or(Color::TRANSPARENT)
+    }
 
     #[test]
     fn layers_get_their_own_opacity() {

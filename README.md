@@ -38,11 +38,14 @@ Inlay puts your inputs on screen for streams, tutorials and recordings. It draws
 | Gamepad | Xbox and DualSense controllers |
 | Clicks per second | Clicks and key presses in the last second, with the best one so far |
 
+![Gamepad styles: Carbon, Ceramic and Strip](docs/images/gamepads.png)
+
 ## How it behaves
 
 - **Safe in games.** Input is read through Raw Input while the game keeps focus. Nothing is hooked or injected.
 - **Invisible to the mouse.** The window has no background, sits above everything and passes every click through. You set the opacity of idle outlines and of pressed keys separately.
-- **Your look.** Sixteen keyboard styles and nine mouse styles, chosen independently. Each can be tuned: colors, shape, depth, glow, font and size.
+- **Your look.** Sixteen keyboard, nine mouse and five gamepad styles, chosen independently. Each can be tuned: colors, shape, depth, glow, font and size.
+- **Your language.** English, Russian or Spanish, following Windows unless you pick one.
 - **Your layout.** Add widgets to a canvas and drag them where you want, with undo, a grid and snapping. Individual keys or whole key groups can be hidden. Saving applies the change immediately.
 - **Your styles.** Save a tuned look as a file, edit it, share it.
 - **Per-game profiles.** A profile can switch on by itself while its game is in front.

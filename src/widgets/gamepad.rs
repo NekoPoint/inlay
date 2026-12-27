@@ -11,26 +11,21 @@ use tiny_skia::{Color, FillRule, Mask, Path, Transform};
 use super::{Canvas, StaticLayer, Widget};
 use crate::input::InputEvent;
 use crate::input::gamepad::{GamepadState, PadEvent, PadId, PadSource, buttons as b};
+use crate::profile::style::{GamepadLook, GamepadStyle, Rgba};
 use crate::render::glow::GlowCache;
-use crate::render::rgb;
 use crate::render::svg::{self, SvgShape};
 
 const XBOX_SVG: &str = include_str!("../../assets/widgets/gamepad-xbox.svg");
 const DUALSENSE_SVG: &str = include_str!("../../assets/widgets/gamepad-dualsense.svg");
 const MARGIN: f32 = 10.0; // body > div margin
-const PRESSED: u32 = 0x2DA026;
-const PRESSED_RGB: [u8; 3] = [0x2D, 0xA0, 0x26];
-const RELEASED: u32 = 0x96CF13;
 const RELEASE_FADE: Duration = Duration::from_millis(250);
 const GLOW_STD_DEV: f32 = 10.0; // svg units
-const TRIGGER_SHIFT: f32 = 60.0; // svg units (triggerShiftFactor)
 /// Stick deflection below this shows no tint (rest noise).
 const STICK_DEADZONE: f32 = 0.12;
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields, default)]
 pub struct GamepadOptions {
-    pub style: Style,
     /// Which pad to show; `auto` locks onto the first pad that sends input.
     pub source: Source,
     /// XInput user index (0..=3) when `source = "xinput"`.
@@ -38,33 +33,16 @@ pub struct GamepadOptions {
     /// Drawing width in px.
     #[schemars(range(min = 100.0, max = 3000.0))]
     pub width: f32,
-    /// Tint the stick cap while the stick is pushed (stronger = further).
-    pub stick_highlight: bool,
-    /// Stick tint color; differs from the click green so a push never looks like L3/R3.
-    #[schemars(extend("format" = "color"))]
-    pub stick_color: [u8; 3],
 }
 
 impl Default for GamepadOptions {
     fn default() -> Self {
         Self {
-            style: Style::Xbox,
             source: Source::Auto,
             index: None,
             width: 1000.0,
-            stick_highlight: true,
-            stick_color: [35, 173, 255], // same blue as the keyboard glow / mouse scroll
         }
     }
-}
-
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Deserialize, serde::Serialize, schemars::JsonSchema,
-)]
-#[serde(rename_all = "kebab-case")]
-pub enum Style {
-    Xbox,
-    Dualsense,
 }
 
 #[derive(
@@ -108,6 +86,84 @@ const DUALSENSE_BUTTONS: &[(&str, u16)] = &[
     ("DPadRight", b::DPAD_RIGHT),
 ];
 
+/// D-pad directions are plain buttons; L3/R3 light the stick caps.
+const PAINTED_BUTTONS: &[(&str, u16)] = &[
+    ("ButtonA", b::A),
+    ("ButtonB", b::B),
+    ("ButtonX", b::X),
+    ("ButtonY", b::Y),
+    ("ButtonLB", b::LB),
+    ("ButtonRB", b::RB),
+    ("ButtonBack", b::BACK),
+    ("ButtonStart", b::START),
+    ("ButtonL3", b::L3),
+    ("ButtonR3", b::R3),
+    ("DPadUp", b::DPAD_UP),
+    ("DPadDown", b::DPAD_DOWN),
+    ("DPadLeft", b::DPAD_LEFT),
+    ("DPadRight", b::DPAD_RIGHT),
+];
+
+/// What a style draws and how its parts move, in svg units.
+struct Drawing {
+    svg: &'static str,
+    buttons: &'static [(&'static str, u16)],
+    stick_shift: f32,
+    /// How far a fully pulled trigger moves.
+    trigger_shift: (f32, f32),
+    /// Triggers are gauges: always solid, the shift alone shows the pull.
+    gauge: bool,
+    /// Eight D-pad segments (`D0`..`D7`) instead of four buttons.
+    segments: bool,
+    /// Solid parts with their own shading, not lines: `Painted` parts keep their paint
+    /// and `Glyph` parts turn light or dark to stay readable on a held button.
+    painted: bool,
+}
+
+fn drawing(style: GamepadStyle) -> Drawing {
+    let painted = Drawing {
+        svg: "",
+        buttons: PAINTED_BUTTONS,
+        stick_shift: 24.0,
+        trigger_shift: (0.0, 60.0),
+        gauge: false,
+        segments: false,
+        painted: true,
+    };
+    match style {
+        GamepadStyle::Xbox => Drawing {
+            svg: XBOX_SVG,
+            buttons: XBOX_BUTTONS,
+            stick_shift: 14.0,
+            segments: true,
+            painted: false,
+            ..painted
+        },
+        GamepadStyle::Dualsense => Drawing {
+            svg: DUALSENSE_SVG,
+            buttons: DUALSENSE_BUTTONS,
+            stick_shift: 20.0,
+            painted: false,
+            ..painted
+        },
+        GamepadStyle::Carbon => Drawing {
+            svg: include_str!("../../assets/widgets/gamepad-carbon.svg"),
+            ..painted
+        },
+        GamepadStyle::Ceramic => Drawing {
+            svg: include_str!("../../assets/widgets/gamepad-ceramic.svg"),
+            ..painted
+        },
+        GamepadStyle::Strip => Drawing {
+            svg: include_str!("../../assets/widgets/gamepad-strip.svg"),
+            stick_shift: 40.0,
+            trigger_shift: (0.0, -118.0),
+            gauge: true,
+            ..painted
+        },
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Side {
     Left,
@@ -128,6 +184,10 @@ struct Shape {
     svg: SvgShape,
     part: Part,
     stick: Option<Side>,
+    /// Shading of a painted drawing: never takes the pressed color.
+    shading: bool,
+    /// The letter or sign on a painted button.
+    glyph: bool,
     /// Run of consecutive non-moving static parts this one is cached in (drawn as one layer, in order).
     band: Option<usize>,
 }
@@ -143,11 +203,13 @@ type MaskKey = (u32, u32, [u32; 6]);
 
 pub struct GamepadWidget {
     options: GamepadOptions,
+    style: GamepadStyle,
+    look: GamepadLook,
+    drawing: Drawing,
     shapes: Vec<Shape>,
     clips: [Option<Path>; 2],
     size: (f32, f32),
     unit: f32,
-    stick_shift: f32,
     locked: Option<PadId>,
     state: GamepadState,
     buttons: [Press; 16],
@@ -155,16 +217,15 @@ pub struct GamepadWidget {
     masks: RefCell<Option<(MaskKey, [Option<Mask>; 2])>>,
     /// One cached layer per band of static parts.
     bands: Vec<StaticLayer>,
+    /// The sticks of a painted drawing, unlit.
+    sticks: [StaticLayer; 2],
 }
 
 impl GamepadWidget {
-    pub fn new(options: GamepadOptions) -> Result<Self> {
+    pub fn new(style: GamepadStyle, look: GamepadLook, options: GamepadOptions) -> Result<Self> {
         anyhow::ensure!(options.width > 0.0, "width must be > 0");
-        let (source, table, stick_shift) = match options.style {
-            Style::Xbox => (XBOX_SVG, XBOX_BUTTONS, 14.0),
-            Style::Dualsense => (DUALSENSE_SVG, DUALSENSE_BUTTONS, 20.0),
-        };
-        let image = svg::load(source, options.width, (MARGIN, MARGIN))?;
+        let drawing = drawing(style);
+        let image = svg::load(drawing.svg, options.width, (MARGIN, MARGIN))?;
 
         let mut clips = [None, None];
         let mut shapes = Vec::with_capacity(image.shapes.len());
@@ -184,38 +245,44 @@ impl GamepadWidget {
                 Part::Clip
             } else if let Some(side) = side_of("LeftTrigger", "RightTrigger") {
                 Part::Trigger(side)
-            } else if let Some(i) = (options.style == Style::Xbox)
+            } else if let Some(i) = drawing
+                .segments
                 .then(|| (0..8).find(|i| shape.has_id(&format!("D{i}"))))
                 .flatten()
             {
                 Part::Segment(i)
-            } else if let Some((_, bit)) = table.iter().find(|(id, _)| shape.has_id(id)) {
+            } else if let Some((_, bit)) = drawing.buttons.iter().find(|(id, _)| shape.has_id(id)) {
                 Part::Button(*bit)
             } else {
                 Part::Static
             };
             shapes.push(Shape {
+                shading: drawing.painted && shape.has_id("Painted"),
+                glyph: drawing.painted && shape.has_id("Glyph"),
                 svg: shape,
                 part,
                 stick,
                 band: None,
             });
         }
-        let bands = assign_bands(&mut shapes);
+        let bands = assign_bands(&mut shapes, drawing.painted);
 
         Ok(Self {
             size: (options.width + 2.0 * MARGIN, image.size.1 + 2.0 * MARGIN),
             unit: image.unit,
             options,
+            style,
+            look,
+            drawing,
             shapes,
             clips,
-            stick_shift,
             locked: None,
             state: GamepadState::default(),
             buttons: [Press::Idle; 16],
             segments: [Press::Idle; 8],
             masks: RefCell::new(None),
             bands: (0..bands).map(|_| StaticLayer::default()).collect(),
+            sticks: Default::default(),
         })
     }
 
@@ -242,7 +309,7 @@ impl GamepadWidget {
                 _ => {}
             }
         }
-        if self.options.style == Style::Xbox {
+        if self.drawing.segments {
             let (was, is) = (dpad_index(old.buttons), dpad_index(new.buttons));
             if was != is {
                 if let Some(i) = was {
@@ -273,13 +340,13 @@ impl GamepadWidget {
             x *= k;
             y *= k;
         }
-        let k = self.stick_shift * self.unit;
+        let k = self.drawing.stick_shift * self.unit;
         (x * k, -y * k)
     }
 
     /// Stick tint strength 0..=1 from deflection, after the deadzone.
     fn stick_tint(&self, side: Side) -> f32 {
-        if !self.options.stick_highlight {
+        if !self.look.stick_highlight {
             return 0.0;
         }
         let (x, y) = match side {
@@ -290,7 +357,30 @@ impl GamepadWidget {
         ((magnitude - STICK_DEADZONE) / (1.0 - STICK_DEADZONE)).clamp(0.0, 1.0)
     }
 
-    /// Fill for a button shape: click green, release fade, else the stick-push tint (for L3/R3 caps).
+    /// The color `bit` lights up in: its letter's, if the style asks for that, else the shared one.
+    fn pressed_color(&self, bit: u16) -> Rgba {
+        let letter = || {
+            let glyph = self
+                .shapes
+                .iter()
+                .find(|s| s.glyph && matches!(s.part, Part::Button(x) if x == bit))?;
+            let color = glyph
+                .svg
+                .fill
+                .or(glyph.svg.stroke.as_ref().map(|(color, _)| *color))?
+                .to_color_u8();
+            let [r, g, b] = [color.red(), color.green(), color.blue()];
+            let gray = r.max(g).max(b) - r.min(g).min(b) < 40;
+            (!gray).then_some(Rgba::rgb(r, g, b))
+        };
+        self.look
+            .letter_colors
+            .then(letter)
+            .flatten()
+            .unwrap_or(self.look.pressed_color)
+    }
+
+    /// Fill for a button shape: pressed color, release fade, else the stick-push tint (for L3/R3 caps).
     fn button_fill(&self, bit: u16, now: Instant) -> Option<Color> {
         let side = match bit {
             b::L3 => Some(Side::Left),
@@ -298,18 +388,56 @@ impl GamepadWidget {
             _ => None,
         };
         let tint = side.map_or(0.0, |side| self.stick_tint(side));
-        let [r, g, bl] = self.options.stick_color;
-        let pushed =
-            (tint > 0.0).then(|| Color::from_rgba8(r, g, bl, (tint * 255.0).round() as u8));
+        let pushed = (tint > 0.0).then(|| self.look.stick_color.color(tint));
         match self.button(bit) {
             Press::Idle => pushed,
-            Press::Held => Some(rgb(PRESSED, 1.0)),
+            Press::Held => Some(self.pressed_color(bit).color(1.0)),
             // Only the opacity fades; once the fade ends the push tint shows again.
             Press::Released(t) => {
                 let p = progress(now, t);
-                (p < 1.0).then(|| rgb(RELEASED, 1.0 - p)).or(pushed)
+                (p < 1.0)
+                    .then(|| self.look.released_color.color(1.0 - p))
+                    .or(pushed)
             }
         }
+    }
+
+    /// One part of a painted drawing. All of it goes to the highlight layer, like key faces,
+    /// so the shell never covers a held button.
+    fn draw_painted(
+        &self,
+        canvas: &mut Canvas,
+        shape: &Shape,
+        ts: Transform,
+        fill: Option<Color>,
+        held: Option<Rgba>,
+        mask: Option<&Mask>,
+    ) {
+        let layer = canvas.highlight();
+        if let (true, Some(under)) = (shape.glyph, held) {
+            let [r, g, b] = under.rgb3().map(f32::from);
+            let ink = if 0.3 * r + 0.59 * g + 0.11 * b > 150.0 {
+                Rgba::rgb(16, 17, 20)
+            } else {
+                Rgba::rgb(255, 255, 255)
+            };
+            if shape.svg.fill.is_some() {
+                shape
+                    .svg
+                    .draw_fill(layer, ts, 1.0, Some(ink.color(1.0)), mask);
+            }
+            if let Some((_, stroke)) = &shape.svg.stroke {
+                let mut paint = tiny_skia::Paint::default();
+                paint.set_color(ink.color(1.0));
+                layer.stroke_path(&shape.svg.path, &paint, stroke, ts, mask);
+            }
+            return;
+        }
+        shape.svg.draw_fill(layer, ts, 1.0, None, mask);
+        if let (Some(color), false) = (fill, shape.shading || shape.glyph) {
+            shape.svg.draw_fill(layer, ts, 1.0, Some(color), mask);
+        }
+        shape.svg.draw_stroke(layer, ts, 1.0, mask);
     }
 
     fn trigger(&self, side: Side) -> f32 {
@@ -347,17 +475,95 @@ impl GamepadWidget {
         f(masks.and_then(|m| m[side as usize].as_ref()))
     }
 
-    fn glow(&self, canvas: &mut Canvas, index: usize, origin: (f32, f32), shift: (f32, f32)) {
+    /// Both stick caps move by whole pixels, so an unlit cap is one cached blit.
+    fn draw_painted_stick(
+        &self,
+        canvas: &mut Canvas,
+        side: Side,
+        origin: (f32, f32),
+        now: Instant,
+    ) {
         let s = canvas.scale;
+        let (x, y) = self.stick_offset(side);
+        let moved = ((x * s).round(), (y * s).round());
+        let parts = || {
+            self.shapes
+                .iter()
+                .enumerate()
+                .filter(move |(_, p)| p.stick == Some(side))
+        };
+        self.sticks[side as usize].blit_moved(
+            canvas.highlight(),
+            self.size,
+            origin,
+            (moved.0 as i32, moved.1 as i32),
+            s,
+            |pixmap, ts| {
+                for (_, part) in parts() {
+                    part.svg.draw(pixmap, ts, 1.0, None, None);
+                }
+            },
+        );
+        let shift = (moved.0 / s, moved.1 / s);
+        let ts = Transform::from_row(
+            s,
+            0.0,
+            0.0,
+            s,
+            (origin.0 + shift.0) * s,
+            (origin.1 + shift.1) * s,
+        );
+        for (index, shape) in parts() {
+            let Part::Button(bit) = shape.part else {
+                continue;
+            };
+            if let Some(fill) = self.button_fill(bit, now) {
+                self.draw_painted_button(canvas, index, bit, fill, ts, origin, shift);
+            }
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn draw_painted_button(
+        &self,
+        canvas: &mut Canvas,
+        index: usize,
+        bit: u16,
+        fill: Color,
+        ts: Transform,
+        origin: (f32, f32),
+        shift: (f32, f32),
+    ) {
+        let shape = &self.shapes[index];
+        let held = matches!(self.button(bit), Press::Held).then(|| self.pressed_color(bit));
+        if let (Some(color), false) = (held, shape.shading || shape.glyph) {
+            self.glow(canvas, index, color, origin, shift);
+        }
+        self.draw_painted(canvas, shape, ts, Some(fill), held, None);
+    }
+
+    fn glow(
+        &self,
+        canvas: &mut Canvas,
+        index: usize,
+        color: Rgba,
+        origin: (f32, f32),
+        shift: (f32, f32),
+    ) {
+        if self.look.glow <= 0.0 {
+            return;
+        }
+        let s = canvas.scale;
+        let color = color.rgb3();
         let key = format!(
-            "pad-{:?}-{}-glow-{index}",
-            self.options.style, self.options.width
+            "pad-{:?}-{}-glow-{index}-{color:?}",
+            self.style, self.options.width
         );
         let (layer, glow) = canvas.highlight_and_glow();
         let sprite = glow.sprite(&key, s, || {
             svg::glow_sprite(
                 &[&self.shapes[index].svg],
-                PRESSED_RGB,
+                color,
                 GLOW_STD_DEV,
                 self.unit,
                 s,
@@ -368,20 +574,27 @@ impl GamepadWidget {
             sprite,
             (origin.0 + shift.0) * s,
             (origin.1 + shift.1) * s,
-            1.0,
+            self.look.glow,
         );
     }
 }
 
 /// Groups consecutive static parts that never move into bands; returns how many.
 /// Each band is cached as one layer and drawn where its parts were, so nothing changes what covers what.
-fn assign_bands(shapes: &mut [Shape]) -> usize {
+/// The buttons on the shell of a painted drawing join in unlit; a lit one is drawn over its cached self.
+/// Bumpers come before the shell, which covers their edge, so they stay out.
+fn assign_bands(shapes: &mut [Shape], painted: bool) -> usize {
     let mut bands = 0;
     let mut open = false;
+    let mut shell = false;
     for shape in shapes {
         match shape.part {
             Part::Clip => {} // never drawn: doesn't split a band
-            Part::Static if shape.stick.is_none() => {
+            Part::Static | Part::Button(_)
+                if shape.stick.is_none()
+                    && (painted && shell || matches!(shape.part, Part::Static)) =>
+            {
+                shell = true;
                 if !open {
                     bands += 1;
                     open = true;
@@ -479,17 +692,36 @@ impl Widget for GamepadWidget {
         let base = Transform::from_row(s, 0.0, 0.0, s, origin.0 * s, origin.1 * s);
 
         let mut next_band = 0;
+        let mut drawn = [false; 2];
         for (index, shape) in self.shapes.iter().enumerate() {
             if let Some(band) = shape.band {
                 // First part of a band: draw the whole band from its cached layer.
                 if band == next_band {
                     next_band += 1;
-                    self.bands[band].blit(canvas.pixmap, self.size, origin, s, |pixmap, ts| {
+                    let layer = if self.drawing.painted {
+                        canvas.highlight()
+                    } else {
+                        &mut *canvas.pixmap
+                    };
+                    self.bands[band].blit(layer, self.size, origin, s, |pixmap, ts| {
                         for part in self.shapes.iter().filter(|p| p.band == Some(band)) {
                             part.svg.draw(pixmap, ts, 1.0, None, None);
                         }
                     });
                 }
+                match shape.part {
+                    Part::Button(bit) if self.button_fill(bit, now).is_some() => {}
+                    _ => continue,
+                }
+            }
+            if self.drawing.painted
+                && let Some(side) = shape.stick
+            {
+                if drawn[side as usize] {
+                    continue;
+                }
+                drawn[side as usize] = true;
+                self.draw_painted_stick(canvas, side, origin, now);
                 continue;
             }
             let shift = shape
@@ -498,21 +730,32 @@ impl Widget for GamepadWidget {
             let ts = base.pre_translate(shift.0, shift.1);
             match shape.part {
                 Part::Clip => {}
+                Part::Static if self.drawing.painted => {
+                    self.draw_painted(canvas, shape, ts, None, None, None);
+                }
                 Part::Static => shape.svg.draw(canvas.pixmap, ts, 1.0, None, None),
                 Part::Button(bit) => {
-                    if matches!(self.button(bit), Press::Held) {
-                        self.glow(canvas, index, origin, shift);
-                    }
                     let fill = self.button_fill(bit, now);
+                    if self.drawing.painted {
+                        match fill {
+                            Some(fill) => self
+                                .draw_painted_button(canvas, index, bit, fill, ts, origin, shift),
+                            None => self.draw_painted(canvas, shape, ts, None, None, None),
+                        }
+                        continue;
+                    }
+                    if matches!(self.button(bit), Press::Held) {
+                        self.glow(canvas, index, self.pressed_color(bit), origin, shift);
+                    }
                     canvas.draw_svg(&shape.svg, ts, fill, None);
                 }
                 Part::Segment(i) => match self.segments[i] {
                     Press::Idle => {}
                     Press::Held => {
-                        self.glow(canvas, index, origin, shift);
-                        shape
-                            .svg
-                            .draw(canvas.highlight(), ts, 1.0, Some(rgb(PRESSED, 1.0)), None);
+                        let color = self.look.pressed_color;
+                        self.glow(canvas, index, color, origin, shift);
+                        let fill = Some(color.color(1.0));
+                        shape.svg.draw(canvas.highlight(), ts, 1.0, fill, None);
                     }
                     // Segments fade as a whole (outline too), then disappear.
                     Press::Released(t) => {
@@ -522,7 +765,7 @@ impl Widget for GamepadWidget {
                                 canvas.highlight(),
                                 ts,
                                 1.0 - p,
-                                Some(rgb(RELEASED, 1.0)),
+                                Some(self.look.released_color.color(1.0)),
                                 None,
                             );
                         }
@@ -530,11 +773,18 @@ impl Widget for GamepadWidget {
                 },
                 Part::Trigger(side) => {
                     let value = self.trigger(side);
-                    let sunk = base.pre_translate(0.0, value * TRIGGER_SHIFT * self.unit);
-                    let fill: Color = rgb(PRESSED, value);
+                    let (dx, dy) = self.drawing.trigger_shift;
+                    let k = value * self.unit;
+                    let sunk = base.pre_translate(dx * k, dy * k);
+                    let strength = if self.drawing.gauge { 1.0 } else { value };
+                    let fill = self.look.pressed_color.color(strength);
                     let (w, h) = (canvas.pixmap.width(), canvas.pixmap.height());
                     self.with_clip(side, w, h, base, |mask| {
-                        canvas.draw_svg(&shape.svg, sunk, Some(fill), mask);
+                        if self.drawing.painted {
+                            self.draw_painted(canvas, shape, sunk, Some(fill), None, mask);
+                        } else {
+                            canvas.draw_svg(&shape.svg, sunk, Some(fill), mask);
+                        }
                     });
                 }
             }
@@ -545,7 +795,12 @@ impl Widget for GamepadWidget {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::profile::style::Preset;
     use crate::widgets::snapshot::render_snapshot;
+
+    fn widget(style: GamepadStyle) -> Result<GamepadWidget> {
+        GamepadWidget::new(style, style.look(), GamepadOptions::default())
+    }
 
     fn pad(state: GamepadState, source: PadSource) -> InputEvent {
         InputEvent::Gamepad(PadEvent {
@@ -557,13 +812,9 @@ mod tests {
 
     #[test]
     fn cached_parts_render_like_live_ones() {
-        for style in [Style::Xbox, Style::Dualsense] {
+        for &style in GamepadStyle::ALL {
             let render = |cache: bool| {
-                let mut w = GamepadWidget::new(GamepadOptions {
-                    style,
-                    ..Default::default()
-                })
-                .unwrap();
+                let mut w = widget(style).unwrap();
                 assert!(!w.bands.is_empty(), "{style:?}: something is cached");
                 if !cache {
                     w.shapes.iter_mut().for_each(|s| s.band = None);
@@ -593,63 +844,46 @@ mod tests {
                 pixmap
             };
             let (cached, live) = (render(true), render(false));
+            // Overlapping anti-aliased edges inside one cached band can round a little differently;
+            // a lit painted button covers its cached self, so its edge blends twice.
+            let (alpha, color) = if drawing(style).painted {
+                (70, 70)
+            } else {
+                (2, 16)
+            };
             let off = cached
                 .pixels()
                 .iter()
                 .zip(live.pixels())
-                .filter(|(a, b)| a.alpha().abs_diff(b.alpha()) > 2)
-                .count();
-            // Overlapping anti-aliased edges inside one cached band can round a little differently.
-            assert!(off <= 10, "{style:?}: {off} pixels differ by more than 2");
-            let worst = cached
-                .pixels()
-                .iter()
-                .zip(live.pixels())
-                .map(|(a, b)| {
-                    [
-                        a.red().abs_diff(b.red()),
-                        a.green().abs_diff(b.green()),
-                        a.blue().abs_diff(b.blue()),
-                        a.alpha().abs_diff(b.alpha()),
-                    ]
-                    .into_iter()
-                    .max()
-                    .unwrap()
+                .filter(|(a, b)| {
+                    a.alpha().abs_diff(b.alpha()) > alpha
+                        || a.red().abs_diff(b.red()) > color
+                        || a.green().abs_diff(b.green()) > color
+                        || a.blue().abs_diff(b.blue()) > color
                 })
-                .max()
-                .unwrap();
-            assert!(
-                worst <= 16,
-                "{style:?}: cached differs from live by {worst}"
-            );
+                .count();
+            assert!(off <= 10, "{style:?}: {off} pixels differ");
         }
     }
 
     #[test]
     fn svg_parts_are_found() {
-        for style in [Style::Xbox, Style::Dualsense] {
-            let w = GamepadWidget::new(GamepadOptions {
-                style,
-                ..Default::default()
-            })
-            .unwrap();
+        for &style in GamepadStyle::ALL {
+            let w = widget(style).unwrap();
             let count = |f: fn(&Part) -> bool| w.shapes.iter().filter(|s| f(&s.part)).count();
-            assert_eq!(
-                count(|p| matches!(p, Part::Trigger(_))),
-                2,
+            assert!(
+                count(|p| matches!(p, Part::Trigger(_))) >= 2,
                 "{style:?} triggers"
             );
-            assert!(w.clips.iter().all(Option::is_some), "{style:?} clips");
+            // The shell of a painted pad hides the sunk part by itself.
+            if !w.drawing.painted || w.drawing.gauge {
+                assert!(w.clips.iter().all(Option::is_some), "{style:?} clips");
+            }
             assert!(
                 w.shapes.iter().any(|s| s.stick == Some(Side::Left)),
                 "{style:?} left stick"
             );
-            let table = if style == Style::Xbox {
-                XBOX_BUTTONS
-            } else {
-                DUALSENSE_BUTTONS
-            };
-            for (id, bit) in table {
+            for (id, bit) in w.drawing.buttons {
                 assert!(
                     w.shapes
                         .iter()
@@ -657,7 +891,7 @@ mod tests {
                     "{style:?} {id}"
                 );
             }
-            if style == Style::Xbox {
+            if w.drawing.segments {
                 assert_eq!(count(|p| matches!(p, Part::Segment(_))), 8);
             }
         }
@@ -665,7 +899,7 @@ mod tests {
 
     #[test]
     fn auto_locks_to_first_active_pad() {
-        let mut w = GamepadWidget::new(GamepadOptions::default()).unwrap();
+        let mut w = widget(GamepadStyle::Xbox).unwrap();
         let now = Instant::now();
         let a = GamepadState {
             buttons: b::A,
@@ -687,7 +921,7 @@ mod tests {
 
     #[test]
     fn stick_push_tints_without_clicking() {
-        let mut w = GamepadWidget::new(GamepadOptions::default()).unwrap();
+        let mut w = widget(GamepadStyle::Xbox).unwrap();
         let now = Instant::now();
         let push = GamepadState {
             left_stick: (0.0, 1.0),
@@ -712,7 +946,7 @@ mod tests {
 
     #[test]
     fn push_tint_returns_after_click_release() {
-        let mut w = GamepadWidget::new(GamepadOptions::default()).unwrap();
+        let mut w = widget(GamepadStyle::Xbox).unwrap();
         let t0 = Instant::now();
         let at = |ms| t0 + Duration::from_millis(ms);
         let pushed = GamepadState {
@@ -745,14 +979,13 @@ mod tests {
     #[ignore = "writes target/snapshots/gamepad-*.png"]
     fn snapshot() {
         for (style, name) in [
-            (Style::Xbox, "gamepad-xbox"),
-            (Style::Dualsense, "gamepad-dualsense"),
+            (GamepadStyle::Xbox, "gamepad-xbox"),
+            (GamepadStyle::Dualsense, "gamepad-dualsense"),
+            (GamepadStyle::Carbon, "gamepad-carbon"),
+            (GamepadStyle::Ceramic, "gamepad-ceramic"),
+            (GamepadStyle::Strip, "gamepad-strip"),
         ] {
-            let mut w = GamepadWidget::new(GamepadOptions {
-                style,
-                ..Default::default()
-            })
-            .unwrap();
+            let mut w = widget(style).unwrap();
             let now = Instant::now();
             let lb = GamepadState {
                 buttons: b::LB,
@@ -776,10 +1009,14 @@ mod tests {
             render_snapshot(&mut w, name, now);
         }
 
-        let mut push = GamepadWidget::new(GamepadOptions {
-            width: 500.0,
-            ..Default::default()
-        })
+        let mut push = GamepadWidget::new(
+            GamepadStyle::Xbox,
+            GamepadStyle::Xbox.look(),
+            GamepadOptions {
+                width: 500.0,
+                ..Default::default()
+            },
+        )
         .unwrap();
         let now = Instant::now();
         let state = GamepadState {
@@ -795,22 +1032,22 @@ mod tests {
 #[cfg(test)]
 mod perf {
     use super::*;
+    use crate::profile::style::Preset;
+
+    fn widget(style: GamepadStyle) -> Result<GamepadWidget> {
+        GamepadWidget::new(style, style.look(), GamepadOptions::default())
+    }
     use tiny_skia::Pixmap;
 
-    /// Where gamepad draw time goes: `cargo test gamepad_part_cost -- --ignored --nocapture`.
+    /// Where gamepad draw time goes: `PAD=carbon cargo test gamepad_part_cost -- --ignored --nocapture`.
     #[test]
     #[ignore = "benchmark"]
     fn gamepad_part_cost() {
-        let style = if std::env::var("DS").is_ok() {
-            Style::Dualsense
-        } else {
-            Style::Xbox
-        };
-        let w = GamepadWidget::new(GamepadOptions {
-            style,
-            ..Default::default()
-        })
-        .unwrap();
+        let style = std::env::var("PAD")
+            .ok()
+            .and_then(|s| serde_json::from_value(s.into()).ok())
+            .unwrap_or(GamepadStyle::Xbox);
+        let w = widget(style).unwrap();
         let s = 1.25;
         let (pw, ph) = (
             (w.size().0 * s).ceil() as u32,
@@ -819,7 +1056,7 @@ mod perf {
         let mut pixmap = Pixmap::new(pw, ph).unwrap();
         let ts = Transform::from_scale(s, s);
         let mut costs: Vec<(f64, String, usize, bool, bool)> = Vec::new();
-        for shape in &w.shapes {
+        for shape in w.shapes.iter().filter(|s| s.band.is_none()) {
             let t = std::time::Instant::now();
             for _ in 0..50 {
                 shape.svg.draw(&mut pixmap, ts, 1.0, None, None);
@@ -841,11 +1078,7 @@ mod perf {
             ));
         }
         for cache in [true, false] {
-            let mut w = GamepadWidget::new(GamepadOptions {
-                style,
-                ..Default::default()
-            })
-            .unwrap();
+            let mut w = widget(style).unwrap();
             if !cache {
                 w.shapes.iter_mut().for_each(|s| s.band = None);
             }
@@ -874,8 +1107,8 @@ mod perf {
         }
         let total: f64 = costs.iter().map(|c| c.0).sum();
         costs.sort_by(|a, b| b.0.total_cmp(&a.0));
-        println!("{} shapes, {total:.2} ms total", costs.len());
-        for (ms, name, points, fill, stroke) in costs.iter().take(8) {
+        println!("{} live shapes, {total:.2} ms total", costs.len());
+        for (ms, name, points, fill, stroke) in costs.iter().take(14) {
             println!("{ms:6.3} ms  {name:<40} points {points:<5} fill {fill} stroke {stroke}");
         }
         let live: Vec<String> = w

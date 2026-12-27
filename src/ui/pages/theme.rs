@@ -61,6 +61,7 @@ pub mod icon {
     pub const CURSOR: &str = "\u{E962}";
     pub const SETTINGS: &str = "\u{E713}";
     pub const ABOUT: &str = "\u{E946}";
+    pub const LANGUAGE: &str = "\u{E774}";
     pub const KEYBOARD: &str = "\u{E765}";
     pub const SCREEN: &str = "\u{E7F4}";
     pub const WINDOW: &str = "\u{E737}";
@@ -280,18 +281,21 @@ pub fn icon_button(code: &str, text: &str) -> egui::Button<'static> {
 
 /// Something live, such as the profile on the overlay.
 pub fn live_badge(ui: &mut Ui, text: &str) -> Response {
-    Frame::new()
-        .fill(GREEN.gamma_multiply(0.16))
-        .corner_radius(R_CARD)
-        .inner_margin(Margin::symmetric(S2 as i8, 2))
-        .show(ui, |ui| {
-            ui.spacing_mut().item_spacing.x = 6.0;
-            ui.horizontal(|ui| {
-                ui.label(RichText::new("●").size(9.0).color(GREEN_LIGHT));
-                ui.label(RichText::new(text).size(SMALL).color(GREEN_LIGHT));
-            });
-        })
-        .response
+    let galley =
+        ui.painter()
+            .layout_no_wrap(text.to_owned(), FontId::proportional(SMALL), GREEN_LIGHT);
+    // Takes a control's height so it lines up with the buttons beside it.
+    let dot = 6.0;
+    let width = S2 + dot + 6.0 + galley.size().x + S2;
+    let (slot, response) = ui.allocate_exact_size(vec2(width, CONTROL_HEIGHT), Sense::hover());
+    let rect = egui::Rect::from_center_size(slot.center(), vec2(width, 24.0));
+    let painter = ui.painter();
+    painter.rect_filled(rect, R_CARD, GREEN.gamma_multiply(0.16));
+    let left = rect.left_center() + vec2(S2, 0.0);
+    painter.circle_filled(left + vec2(dot / 2.0, 0.0), dot / 2.0, GREEN_LIGHT);
+    let at = left + vec2(dot + 6.0, -galley.size().y / 2.0);
+    painter.galley(at, galley, GREEN_LIGHT);
+    response
 }
 
 pub fn kbd(ui: &mut Ui, text: &str) {

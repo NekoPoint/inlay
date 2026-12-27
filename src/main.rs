@@ -10,6 +10,7 @@ mod games;
 mod import;
 mod input;
 mod instance;
+mod lang;
 mod logfile;
 mod obs;
 mod overlay;

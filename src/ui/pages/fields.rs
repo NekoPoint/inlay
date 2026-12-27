@@ -1,5 +1,6 @@
 //! One schema-driven option control per field; unset fields show their default.
 
+use crate::lang::t;
 use egui::{Align, Layout, RichText, Sense, Ui, vec2};
 use serde_json::{Map, Value};
 
@@ -119,7 +120,7 @@ fn reset_button(ui: &mut Ui) -> egui::Response {
     );
     response
         .on_hover_cursor(egui::CursorIcon::PointingHand)
-        .on_hover_text("Back to default")
+        .on_hover_text(t("Back to default"))
 }
 
 fn control(ui: &mut Ui, spec: &FieldSpec, map: &mut Map<String, Value>, fallback: Option<f64>) {
@@ -195,9 +196,9 @@ fn control(ui: &mut Ui, spec: &FieldSpec, map: &mut Map<String, Value>, fallback
                 let slider = egui::Slider::new(&mut percent, 0..=100).suffix("%");
                 if ui
                     .add(slider)
-                    .on_hover_text(
+                    .on_hover_text(t(
                         "How solid this color is: 100 % hides what is behind, 0 % is invisible",
-                    )
+                    ))
                     .changed()
                 {
                     map.insert(key.to_owned(), rgba_value(with_alpha(rgba, percent)));
@@ -252,11 +253,11 @@ fn control(ui: &mut Ui, spec: &FieldSpec, map: &mut Map<String, Value>, fallback
             // The keyboard picture needs more room than the options column has.
             let open_id = ui.scope_id().with("key picker");
             let mut open = ui.data(|d| d.get_temp(open_id)).unwrap_or(false);
-            if ui.button("Choose keys…").clicked() {
+            if ui.button(t("Choose keys…")).clicked() {
                 open = true;
             }
             let mut changed = false;
-            egui::Window::new("Keys to show")
+            egui::Window::new(t("Keys to show"))
                 .id(open_id)
                 .open(&mut open)
                 .collapsible(false)
@@ -293,8 +294,8 @@ fn number_control(
     let Some(mut v) = shown else {
         // Optional, no default: "auto" until the user sets it.
         ui.horizontal(|ui| {
-            ui.label(muted("auto"));
-            if ui.small_button("Set").clicked() {
+            ui.label(muted(t("auto")));
+            if ui.small_button(t("Set")).clicked() {
                 map.insert(key.to_owned(), number(spec.min.unwrap_or(0.0)));
             }
         });

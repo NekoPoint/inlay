@@ -1,6 +1,7 @@
 //! The style editor: a look built from nothing or from any saved one, with the key's outline drawn by
 //! hand, the overlay's own renderer as the preview, and CSS as the file.
 
+use crate::lang::t;
 use egui::{Color32, Pos2, RichText, Sense, Stroke, Ui, vec2};
 use serde_json::{Map, Value, json};
 
@@ -45,15 +46,18 @@ fn outlines() -> [(&'static str, Value); 5] {
         })
         .collect();
     [
-        ("Square", square()),
-        ("Circle", json!(circle)),
-        ("Diamond", json!([[50, 0], [100, 50], [50, 100], [0, 50]])),
+        (t("Square"), square()),
+        (t("Circle"), json!(circle)),
         (
-            "Shield",
+            t("Diamond"),
+            json!([[50, 0], [100, 50], [50, 100], [0, 50]]),
+        ),
+        (
+            t("Shield"),
             json!([[0, 0], [100, 0], [100, 65], [50, 100], [0, 65]]),
         ),
         (
-            "Arrow",
+            t("Arrow"),
             json!([
                 [50, 0],
                 [100, 40],
@@ -113,19 +117,19 @@ pub(super) fn show(
     let widget = studio.widget();
     let mut open = true;
     ui.horizontal(|ui| {
-        if ui.button("← Back to styles").clicked() {
+        if ui.button(t("← Back to styles")).clicked() {
             open = false;
         }
         ui.add_space(S4);
         ui.add(
             egui::TextEdit::singleline(&mut studio.name)
-                .hint_text("Name of your style")
+                .hint_text(t("Name of your style"))
                 .desired_width(220.0),
         );
         let name = studio.name.trim().to_owned();
         let problem = name_problem(&name);
         if ui
-            .add_enabled(problem.is_none(), primary("Save style"))
+            .add_enabled(problem.is_none(), primary(t("Save style")))
             .on_disabled_hover_text(problem.unwrap_or_default())
             .clicked()
         {
@@ -134,7 +138,7 @@ pub(super) fn show(
                 node: Value::Object(studio.node.clone()),
             });
         }
-        if ui.button("Use in this profile").clicked() {
+        if ui.button(t("Use in this profile")).clicked() {
             apply(profile, widget, &studio.node, specs);
         }
     });
@@ -224,10 +228,12 @@ fn insert_at(points: &[[f32; 2]], p: [f32; 2]) -> usize {
 }
 
 fn shape_editor(ui: &mut Ui, studio: &mut Studio) {
-    ui.label(semibold("Key shape", super::BODY));
+    ui.label(semibold(t("Key shape"), super::BODY));
     ui.label(
-        muted("Drag a corner. Double-click adds one, right-click removes it. Wide keys stretch.")
-            .size(SMALL),
+        muted(t(
+            "Drag a corner. Double-click adds one, right-click removes it. Wide keys stretch.",
+        ))
+        .size(SMALL),
     );
     ui.add_space(S2);
     ui.horizontal_wrapped(|ui| {
@@ -317,24 +323,24 @@ fn shape_editor(ui: &mut Ui, studio: &mut Studio) {
 }
 
 fn drawing(ui: &mut Ui, studio: &mut Studio, commands: &mut Vec<Command>) {
-    ui.label(semibold("Mouse drawing", super::BODY));
+    ui.label(semibold(t("Mouse drawing"), super::BODY));
     ui.label(
-        muted(
+        muted(t(
             "Draw your own in any SVG editor: get the template, change it, load it back. \
              Keep the ids Mouse1–Mouse5, MouseScrollUp and MouseScrollDown.",
-        )
+        ))
         .size(SMALL),
     );
     ui.add_space(S2);
     ui.horizontal_wrapped(|ui| {
-        if ui.button("Get the template").clicked() {
+        if ui.button(t("Get the template")).clicked() {
             let base = studio.node.get("style").and_then(Value::as_str);
             commands.push(Command::ExportDrawing(base.unwrap_or("base").to_owned()));
         }
-        if ui.button("Load SVG…").clicked() {
+        if ui.button(t("Load SVG…")).clicked() {
             commands.push(Command::PickDrawing);
         }
-        if studio.node.contains_key("svg") && ui.button("Back to the preset's").clicked() {
+        if studio.node.contains_key("svg") && ui.button(t("Back to the preset's")).clicked() {
             studio.node.remove("svg");
         }
     });

@@ -342,6 +342,25 @@ impl Default for MouseLook {
     }
 }
 
+/// How the gamepad lights up; the drawing itself comes with the preset.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GamepadLook {
+    /// Held buttons and pulled triggers.
+    pub pressed_color: Rgba,
+    /// Fill that fades out after a release.
+    pub released_color: Rgba,
+    /// A, B, X and Y light up in the color of their letter, where the drawing has one.
+    pub letter_colors: bool,
+    /// Tint the stick cap while the stick is pushed (stronger = further).
+    pub stick_highlight: bool,
+    /// Tint of a pushed stick; differs from the pressed color so a push never looks like a click.
+    pub stick_color: Rgba,
+    /// Glow around held buttons, 0 = none.
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub glow: f32,
+}
+
 /// A visual style a widget can pick with `style = "..."`.
 pub trait Preset: Copy + Default + PartialEq + DeserializeOwned + Serialize + 'static {
     type Look: Serialize + DeserializeOwned;
@@ -414,6 +433,18 @@ presets!(MouseStyle, MouseLook, check_mouse, {
     #[serde(alias = "m3s")]
     Ultralight = "Ultralight": "Black ultralight gaming mouse with green wheel and side buttons.",
 });
+
+presets!(GamepadStyle, GamepadLook, check_gamepad, {
+    Xbox = "Xbox Outline": "White lines of an Xbox controller, green presses.",
+    Dualsense = "DualSense Outline": "White lines of a PS5 controller, green presses.",
+    Carbon = "Carbon": "Matte black Xbox-style pad with colored letters.",
+    Ceramic = "Ceramic": "White and black PS5-style pad with a blue light bar.",
+    Strip = "Strip": "Only the controls, in one slim row that fits any corner.",
+});
+
+fn check_gamepad(s: &GamepadLook) -> Result<()> {
+    in_range("glow", s.glow, 0.0, 1.0)
+}
 
 fn check_keys(s: &KeyStyle) -> Result<()> {
     for (name, value, min, max) in [
@@ -996,6 +1027,45 @@ impl MouseStyle {
     }
 }
 
+impl GamepadStyle {
+    fn build(self) -> GamepadLook {
+        let outline = GamepadLook {
+            pressed_color: Rgba::rgb(0x2D, 0xA0, 0x26),
+            released_color: Rgba::rgb(0x96, 0xCF, 0x13),
+            letter_colors: false,
+            stick_highlight: true,
+            stick_color: Rgba::rgb(35, 173, 255),
+            glow: 1.0,
+        };
+        match self {
+            Self::Xbox | Self::Dualsense => outline,
+            Self::Carbon => GamepadLook {
+                pressed_color: Rgba::rgb(236, 239, 243),
+                released_color: Rgba([236, 239, 243, 120]),
+                letter_colors: true,
+                stick_color: Rgba([236, 239, 243, 150]),
+                glow: 0.6,
+                ..outline
+            },
+            Self::Ceramic => GamepadLook {
+                pressed_color: Rgba::rgb(20, 92, 255),
+                released_color: Rgba([20, 92, 255, 120]),
+                stick_color: Rgba([40, 110, 255, 210]),
+                glow: 0.55,
+                ..outline
+            },
+            Self::Strip => GamepadLook {
+                pressed_color: Rgba::rgb(242, 243, 245),
+                released_color: Rgba([242, 243, 245, 110]),
+                letter_colors: true,
+                stick_color: Rgba([242, 243, 245, 170]),
+                glow: 0.0,
+                ..outline
+            },
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1064,6 +1134,9 @@ mod tests {
         }
         for p in MouseStyle::ALL {
             check_mouse(&p.look()).unwrap();
+        }
+        for p in GamepadStyle::ALL {
+            check_gamepad(&p.look()).unwrap();
         }
     }
 }

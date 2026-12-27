@@ -1,5 +1,7 @@
 //! Settings page: hotkey (record new keys, remove, or reset), overlay window, start options.
 
+use crate::lang::t;
+use crate::tr;
 use std::str::FromStr;
 
 use egui::{Event, Frame, Key, Margin, RichText, Stroke, Ui};
@@ -14,13 +16,31 @@ use crate::ui::host::{Command, HostView, Outcome};
 
 impl AppUi {
     pub(super) fn settings(&mut self, ui: &mut Ui, host: &HostView) {
-        page_header(ui, "Settings", |_| {});
-        group(ui, "Hotkey", |ui| {
+        page_header(ui, t("Settings"), |_| {});
+        group(ui, "", |ui| {
+            let mut code = host.language.clone();
+            let current = crate::lang::ALL.iter().find(|(c, _)| *c == code);
+            setting_row(ui, icon::LANGUAGE, t("Language"), None, |ui| {
+                super::combo("language")
+                    .selected_text(current.map_or(t("As in Windows"), |(_, name)| *name))
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(&mut code, String::new(), t("As in Windows"));
+                        for (c, name) in crate::lang::ALL {
+                            ui.selectable_value(&mut code, c.to_owned(), name);
+                        }
+                    });
+            });
+            if code != host.language {
+                self.commands.push(Command::SetLanguage(code));
+            }
+        });
+        ui.add_space(S5);
+        group(ui, t("Hotkey"), |ui| {
             setting_row(
                 ui,
                 icon::KEYBOARD,
-                "Show or hide the overlay",
-                Some("Works in any app, including games."),
+                t("Show or hide the overlay"),
+                Some(t("Works in any app, including games.")),
                 |ui| {
                     if let Some(command) = self.hotkey.show(ui, host) {
                         self.commands.push(command);
@@ -30,17 +50,17 @@ impl AppUi {
             self.hotkey.status(ui, host);
         });
         ui.add_space(S5);
-        group(ui, "Overlay", |ui| {
+        group(ui, t("Overlay"), |ui| {
             let on_screen = host.display == Display::Screen;
             let mut hide = host.hide_from_capture;
             let toggled = setting_row(
                 ui,
                 icon::CAMERA,
-                "Hide from recordings",
+                t("Hide from recordings"),
                 Some(if on_screen {
-                    "You see the overlay; screenshots and screen recordings don't."
+                    t("You see the overlay; screenshots and screen recordings don't.")
                 } else {
-                    "Only for the overlay on screen."
+                    t("Only for the overlay on screen.")
                 }),
                 |ui| ui.add_enabled(on_screen, toggle(&mut hide)).changed(),
             );
@@ -49,20 +69,20 @@ impl AppUi {
             }
         });
         ui.add_space(S5);
-        group(ui, "Screens", |ui| {
+        group(ui, t("Screens"), |ui| {
             for m in &host.monitors {
                 let [left, top, right, bottom] = m.bounds;
-                let title = format!(
+                let title = tr!(
                     "Monitor {}{} · {} × {}",
                     m.index + 1,
-                    if m.primary { " (primary)" } else { "" },
+                    if m.primary { t(" (primary)") } else { "" },
                     right - left,
                     bottom - top
                 );
                 if m.index == host.main_monitor {
-                    let note = "The active profile. Move it in the profile's Placement tab.";
+                    let note = t("The active profile. Move it in the profile's Placement tab.");
                     setting_row(ui, icon::WINDOW, &title, Some(note), |ui| {
-                        ui.label(muted("Main overlay"));
+                        ui.label(muted(t("Main overlay")));
                     });
                     continue;
                 }
@@ -70,10 +90,10 @@ impl AppUi {
                 let mut picked = current.cloned();
                 setting_row(ui, icon::WINDOW, &title, None, |ui| {
                     egui::ComboBox::from_id_salt(("screen", m.index))
-                        .selected_text(picked.as_deref().unwrap_or("The active profile"))
+                        .selected_text(picked.as_deref().unwrap_or(t("The active profile")))
                         .width(220.0)
                         .show_ui(ui, |ui| {
-                            ui.selectable_value(&mut picked, None, "The active profile");
+                            ui.selectable_value(&mut picked, None, t("The active profile"));
                             for name in &host.profiles {
                                 ui.selectable_value(&mut picked, Some(name.clone()), name);
                             }
@@ -88,61 +108,71 @@ impl AppUi {
             }
             if host.monitors.len() < 2 {
                 ui.label(
-                    muted("Plug in a second monitor to show the overlay there too.").size(SMALL),
+                    muted(t("Plug in a second monitor to show the overlay there too.")).size(SMALL),
                 );
             } else {
                 ui.label(
-                    muted("In the profile editor, pick the screen at the top to choose its widgets. Pick another profile here only to show something else entirely.")
+                    muted(t("In the profile editor, pick the screen at the top to choose its widgets. Pick another profile here only to show something else entirely."))
                         .size(SMALL),
                 );
             }
         });
         ui.add_space(S5);
-        group(ui, "Start", |ui| {
+        group(ui, t("Start"), |ui| {
             let mut at_start = host.show_window_at_start;
-            if setting_row(ui, icon::WINDOW, "Open this window at start", None, |ui| {
-                ui.add(toggle(&mut at_start)).changed()
-            }) {
+            if setting_row(
+                ui,
+                icon::WINDOW,
+                t("Open this window at start"),
+                None,
+                |ui| ui.add(toggle(&mut at_start)).changed(),
+            ) {
                 self.commands.push(Command::SetShowWindowAtStart(at_start));
             }
             let mut with_windows = host.start_with_windows;
-            if setting_row(ui, icon::START, "Start with Windows", None, |ui| {
+            if setting_row(ui, icon::START, t("Start with Windows"), None, |ui| {
                 ui.add(toggle(&mut with_windows)).changed()
             }) {
                 self.commands
                     .push(Command::SetStartWithWindows(with_windows));
             }
-            let done = self.shortcut_made.then_some("Shortcut created.");
-            if setting_row(ui, icon::WINDOW, "Desktop shortcut", done, |ui| {
-                ui.button("Create desktop shortcut").clicked()
+            let done = self.shortcut_made.then_some(t("Shortcut created."));
+            if setting_row(ui, icon::WINDOW, t("Desktop shortcut"), done, |ui| {
+                ui.button(t("Create desktop shortcut")).clicked()
             }) {
                 self.commands.push(Command::CreateShortcut);
             }
         });
         ui.add_space(S5);
-        group(ui, "Updates", |ui| {
+        group(ui, t("Updates"), |ui| {
             let available = match &self.update {
                 Some(Ok(Some(version))) => Some(version.clone()),
                 _ => None,
             };
             let status = match &self.update {
-                None => format!("You have Inlay {}.", host.version),
-                Some(Ok(None)) => format!("Inlay {} is the latest version.", host.version),
+                None => tr!("You have Inlay {}.", host.version),
+                Some(Ok(None)) => tr!("Inlay {} is the latest version.", host.version),
                 Some(Ok(Some(v))) if self.dirty() => {
-                    format!("Inlay {v} is available. Save or discard your changes first.")
+                    tr!(
+                        "Inlay {} is available. Save or discard your changes first.",
+                        v
+                    )
                 }
-                Some(Ok(Some(v))) => format!(
-                    "Inlay {v} is available. Update now? Profiles, styles and settings stay."
+                Some(Ok(Some(v))) => tr!(
+                    "Inlay {} is available. Update now? Profiles, styles and settings stay.",
+                    v
                 ),
-                Some(Err(e)) => e.clone(),
+                Some(Err(e)) => crate::lang::error(e),
             };
             let can_update = !self.dirty();
             let mut update_now = false;
-            let check = setting_row(ui, icon::START, "Updates", Some(&status), |ui| {
+            let check = setting_row(ui, icon::START, t("Updates"), Some(&status), |ui| {
                 if available.is_some() {
-                    update_now = ui.add_enabled(can_update, primary("Update now")).clicked();
+                    update_now = ui
+                        .add_enabled(can_update, primary(t("Update now")))
+                        .clicked();
                 }
-                ui.button("Check for updates").clicked()
+                ui.button(t("Check for updates")).clicked()
             });
             if update_now {
                 self.commands.push(Command::RunUpdate);
@@ -164,8 +194,8 @@ pub struct HotkeyState {
 impl HotkeyState {
     pub fn on_result(&mut self, spec: &str, outcome: Outcome) {
         self.message = Some(match outcome {
-            Ok(_) if spec.is_empty() => (true, "Hotkey removed.".into()),
-            Ok(_) => (true, format!("Hotkey is now {spec}.")),
+            Ok(_) if spec.is_empty() => (true, t("Hotkey removed.").into()),
+            Ok(_) => (true, tr!("Hotkey is now {}.", spec)),
             Err(e) => (false, e),
         });
         if self.message.as_ref().is_some_and(|(ok, _)| *ok) {
@@ -184,16 +214,16 @@ impl HotkeyState {
                 .inner_margin(Margin::symmetric(10, 6))
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
-                        ui.label("Press the new keys…");
-                        ui.label(muted("Esc cancels").size(SMALL));
+                        ui.label(t("Press the new keys…"));
+                        ui.label(muted(t("Esc cancels")).size(SMALL));
                     });
                 });
             self.capture(ui);
         } else if let Some(pending) = self.pending.clone() {
-            if ui.button("Cancel").clicked() {
+            if ui.button(t("Cancel")).clicked() {
                 self.pending = None;
             }
-            if ui.add(primary("Use it")).clicked() {
+            if ui.add(primary(t("Use it"))).clicked() {
                 command = Some(Command::SetHotkey(pending.clone()));
             }
             kbd(ui, &pending);
@@ -201,25 +231,25 @@ impl HotkeyState {
             if host.hotkey != host.default_hotkey
                 && ui
                     .button(glyph(icon::RESET, ICON - 2.0, TEXT))
-                    .on_hover_text(format!("Reset to {}", host.default_hotkey))
+                    .on_hover_text(tr!("Reset to {}", host.default_hotkey))
                     .clicked()
             {
                 command = Some(Command::SetHotkey(host.default_hotkey.to_owned()));
             }
             if !host.hotkey.is_empty()
                 && ui
-                    .button("Remove")
-                    .on_hover_text("No hotkey; show and hide from here or the tray")
+                    .button(t("Remove"))
+                    .on_hover_text(t("No hotkey; show and hide from here or the tray"))
                     .clicked()
             {
                 command = Some(Command::SetHotkey(String::new()));
             }
-            if ui.button("Change").clicked() {
+            if ui.button(t("Change")).clicked() {
                 self.capturing = true;
                 self.message = None;
             }
             if host.hotkey.is_empty() {
-                ui.label(muted("None"));
+                ui.label(muted(t("None")));
             } else {
                 kbd(ui, &host.hotkey);
             }
@@ -230,7 +260,10 @@ impl HotkeyState {
     /// What went wrong or changed, under the row.
     pub fn status(&self, ui: &mut Ui, host: &HostView) {
         let problem = (!self.capturing && !host.hotkey.is_empty() && !host.hotkey_registered)
-            .then_some((false, "Not active: another app may use it. Pick another."));
+            .then_some((
+                false,
+                t("Not active: another app may use it. Pick another."),
+            ));
         let message = self.message.as_ref().map(|(ok, text)| (*ok, text.as_str()));
         for (ok, text) in [problem, message].into_iter().flatten() {
             ui.horizontal(|ui| {
@@ -277,14 +310,14 @@ impl HotkeyState {
             if parts.is_empty() && !f_key {
                 self.message = Some((
                     false,
-                    "Add Ctrl, Alt or Shift, or use an F-key alone.".into(),
+                    t("Add Ctrl, Alt or Shift, or use an F-key alone.").into(),
                 ));
                 continue;
             }
             parts.push(name);
             let spec = parts.join("+");
             if HotKey::from_str(&spec).is_err() {
-                self.message = Some((false, format!("{spec} can't be used as a hotkey.")));
+                self.message = Some((false, tr!("{} can't be used as a hotkey.", spec)));
                 continue;
             }
             self.pending = Some(spec);

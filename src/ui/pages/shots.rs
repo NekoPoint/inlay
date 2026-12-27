@@ -1,5 +1,6 @@
 //! Headless screenshots of the app window: egui frames rasterized in software to PNG, no window.
-//! `cargo test shots -- --ignored`; files land in `target/shots/`.
+//! `cargo test shots -- --ignored`; files land in `target/shots/`;
+//! `SHOTS_LANG=ru` shows another language.
 
 use std::collections::HashMap;
 
@@ -144,9 +145,12 @@ fn render(
     page: Page,
     size: (f32, f32),
     name: &str,
-    host: HostView,
+    mut host: HostView,
     setup: impl FnOnce(&mut AppUi),
 ) {
+    if let Ok(language) = std::env::var("SHOTS_LANG") {
+        host.language = language;
+    }
     let text = std::fs::read_to_string("assets/profiles/default.toml").unwrap();
     let ctx = context();
     ctx.set_pixels_per_point(PPP);
@@ -256,7 +260,22 @@ fn shots() {
         let mouse = &mut s.profile.as_mut().unwrap()["layout"]["column"][1]["row"][1];
         mouse["style"] = "ultralight".into();
         s.styles.pro = true;
-        s.styles.set_mouse(true);
+        s.styles.set_tab(1);
+    });
+    shoot_with(Page::Styles, (1280.0, 900.0), "styles-gamepad", |s| {
+        let layout = &mut s.profile.as_mut().unwrap()["layout"];
+        *layout = serde_json::json!({ "row": [{ "widget": "gamepad", "style": "carbon" }] });
+        s.styles.set_tab(2);
+    });
+    shoot_host(
+        Page::Home,
+        (960.0, 900.0),
+        "home-rows",
+        host(&["default", "gamepad", "Pusto", "stream"]),
+    );
+    shoot_with(Page::Styles, (1280.0, 700.0), "quit", |s| {
+        s.profile.as_mut().unwrap()["scale"] = serde_json::json!(0.7);
+        s.request_quit();
     });
     shoot_with(Page::Profiles, (1280.0, 1000.0), "widget-size", |s| {
         s.arrange.open_pro_mouse(2);
@@ -329,7 +348,7 @@ fn shots() {
         },
     );
     shoot_with(Page::Styles, (1280.0, 1000.0), "styles-mouse", |s| {
-        s.styles.set_mouse(true)
+        s.styles.set_tab(1)
     });
     // The default profile's keyboard, selected on the canvas.
     shoot_with(Page::Profiles, (1280.0, 1000.0), "profiles-keyboard", |s| {

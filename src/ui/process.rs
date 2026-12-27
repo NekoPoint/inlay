@@ -1,5 +1,7 @@
 //! The window process (`--ui`): shows the app window, works on profile files itself, asks the overlay for the rest.
 
+use crate::lang::t;
+use crate::tr;
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
@@ -57,6 +59,7 @@ pub fn run(profiles_dir: PathBuf) -> Result<()> {
         hide_from_capture: status.hide_from_capture,
         obs_url: status.obs_url,
         show_window_at_start: status.show_window_at_start,
+        language: status.language,
         start_with_windows: autostart::is_enabled(),
         screens: status.screens,
         main_monitor: status.main_monitor,
@@ -190,6 +193,7 @@ impl WindowApp {
                 self.host.hide_from_capture = status.hide_from_capture;
                 self.host.obs_url = status.obs_url;
                 self.host.show_window_at_start = status.show_window_at_start;
+                self.host.language = status.language;
                 self.host.screens = status.screens;
                 self.host.main_monitor = status.main_monitor;
                 self.host.cursor = status.cursor;
@@ -221,6 +225,7 @@ impl WindowApp {
                 monitor: *monitor,
                 profile: profile.clone(),
             },
+            Command::SetLanguage(code) => ToOverlay::SetLanguage(code.clone()),
             Command::SetHotkey(spec) => ToOverlay::SetHotkey(spec.clone()),
             Command::SetDisplay(display) => ToOverlay::SetDisplay(*display),
             Command::SetHideFromCapture(on) => ToOverlay::SetHideFromCapture(*on),
@@ -337,8 +342,9 @@ impl WindowApp {
             Command::Delete(name) => {
                 let path = self.existing_profile_path(name)?;
                 if self.host.active.as_deref() == Some(name.as_str()) {
-                    return Err(format!(
-                        "{name} is on the overlay; show another profile first"
+                    return Err(tr!(
+                        "{} is on the overlay; show another profile first",
+                        name
                     ));
                 }
                 std::fs::remove_file(&path).map_err(|e| format!("delete {name}.toml: {e}"))?;
@@ -421,7 +427,8 @@ impl WindowApp {
                 Ok(Reply::Done)
             }
             Command::ImportStyle => {
-                let Some(path) = dialog::open_file("Import a style", "CSS style", "css") else {
+                let Some(path) = dialog::open_file(t("Import a style"), t("CSS style"), "css")
+                else {
                     return Ok(Reply::Done);
                 };
                 let folder = path.parent().map(Path::to_path_buf).unwrap_or_default();
@@ -431,7 +438,8 @@ impl WindowApp {
                 Ok(Reply::Done)
             }
             Command::PickDrawing => {
-                let Some(path) = dialog::open_file("Mouse drawing", "SVG drawing", "svg") else {
+                let Some(path) = dialog::open_file(t("Mouse drawing"), t("SVG drawing"), "svg")
+                else {
                     return Ok(Reply::Drawing(None));
                 };
                 read_drawing(&path).map(|svg| Reply::Drawing(Some(svg)))
@@ -486,11 +494,9 @@ impl WindowApp {
 
     /// Builds the OBS scenes, then shows the overlay as answered.
     fn setup_obs(&mut self, answers: &crate::obs::Answers) -> Outcome {
-        let url = self
-            .host
-            .obs_url
-            .clone()
-            .ok_or("Another app holds the OBS port; restart Inlay and try again.")?;
+        let url = self.host.obs_url.clone().ok_or(t(
+            "Another app holds the OBS port; restart Inlay and try again.",
+        ))?;
         let screens: Vec<crate::obs::Screen> = answers
             .screens
             .iter()

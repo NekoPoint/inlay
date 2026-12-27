@@ -1,6 +1,7 @@
 //! "My styles" on the Styles page: a look saved as `styles/<name>.toml`, editable by hand, shareable,
 //! and applied like a built-in one. A profile gets a copy of the options, so it works without the file.
 
+use crate::lang::t;
 use egui::{RichText, Ui};
 use serde_json::{Map, Value, json};
 
@@ -126,20 +127,20 @@ pub(super) fn section(
     chosen: &Chosen,
 ) {
     ui.add_space(S3);
-    ui.label(semibold("My styles", BODY));
+    ui.label(semibold(t("My styles"), BODY));
     ui.label(
-        muted("Each one is a CSS file you can edit or share. Save the tuned style, or make your own from nothing.")
+        muted(t("Each one is a CSS file you can edit or share. Save the tuned style, or make your own from nothing."))
             .size(SMALL),
     );
     ui.add_space(S2);
     ui.horizontal_wrapped(|ui| {
-        if ui.add(primary("New from scratch")).clicked() {
+        if ui.add(primary(t("New from scratch"))).clicked() {
             state.studio = Some(Studio::scratch(widget));
         }
-        if ui.button("Import CSS…").clicked() {
+        if ui.button(t("Import CSS…")).clicked() {
             commands.push(Command::ImportStyle);
         }
-        if ui.button("Open folder").clicked() {
+        if ui.button(t("Open folder")).clicked() {
             commands.push(Command::OpenStylesFolder);
         }
     });
@@ -147,13 +148,13 @@ pub(super) fn section(
     ui.horizontal(|ui| {
         ui.add(
             egui::TextEdit::singleline(&mut state.name)
-                .hint_text("Name")
+                .hint_text(t("Name"))
                 .desired_width(180.0),
         );
         let name = state.name.trim().to_owned();
         let problem = name_problem(&name);
         if ui
-            .add_enabled(problem.is_none(), egui::Button::new("Save as my style"))
+            .add_enabled(problem.is_none(), egui::Button::new(t("Save as my style")))
             .on_disabled_hover_text(problem.unwrap_or_default())
             .clicked()
             && let Some(node) = super::styles::first(&profile["layout"], widget)
@@ -183,7 +184,7 @@ pub(super) fn section(
                         let image = state.cards.get(&card_key(name, file));
                         let works = matches!(image, Some(Ok(_)));
                         let selected = *chosen == Chosen::Mine(name.clone());
-                        if style_tile(ui, selected, name, "Your style", image) && works {
+                        if style_tile(ui, selected, name, t("Your style"), image) && works {
                             picked = file.as_object().cloned();
                         }
                     }
@@ -194,17 +195,17 @@ pub(super) fn section(
                 }
                 ui.horizontal(|ui| {
                     if let Ok(Value::Object(file)) = file
-                        && ui.button("Edit").clicked()
+                        && ui.button(t("Edit")).clicked()
                     {
                         edit = Some((
                             looks(&Value::Object(file.clone()), widget, specs),
                             name.clone(),
                         ));
                     }
-                    if ui.button("Edit file").clicked() {
+                    if ui.button(t("Edit file")).clicked() {
                         commands.push(Command::EditStyle(name.clone()));
                     }
-                    if ui.button("Delete").clicked() {
+                    if ui.button(t("Delete")).clicked() {
                         commands.push(Command::DeleteStyle(name.clone()));
                     }
                 });

@@ -1,5 +1,7 @@
 //! "Set up OBS": a few questions, then Inlay builds the scenes itself.
 
+use crate::lang::t;
+use crate::tr;
 use egui::{Align, Id, Layout, Ui, vec2};
 
 use super::library::choice;
@@ -63,56 +65,65 @@ fn switch(ui: &mut Ui, on: &mut bool, text: &str) {
 }
 
 fn form(ui: &mut Ui, answers: &mut Answers, host: &HostView) {
-    question(ui, "What should viewers see?");
+    question(ui, t("What should viewers see?"));
     either(
         ui,
         &mut answers.whole_screen,
         [
-            (icon::SCREEN, "My whole screen", "Any game or window."),
-            (icon::WINDOW, "Only the game", "Fullscreen or borderless."),
+            (icon::SCREEN, t("My whole screen"), t("Any game or window.")),
+            (
+                icon::WINDOW,
+                t("Only the game"),
+                t("Fullscreen or borderless."),
+            ),
         ],
     );
 
-    question(ui, "Do you want to see the overlay while you play?");
+    question(ui, t("Do you want to see the overlay while you play?"));
     either(
         ui,
         &mut answers.on_screen,
         [
             (
                 icon::SCREEN,
-                "Yes, on my screen too",
-                "Over the game, for you and viewers.",
+                t("Yes, on my screen too"),
+                t("Over the game, for you and viewers."),
             ),
-            (icon::HIDDEN, "No, only viewers", "Your screen stays clean."),
+            (
+                icon::HIDDEN,
+                t("No, only viewers"),
+                t("Your screen stays clean."),
+            ),
         ],
     );
 
-    question(ui, "What should be added in OBS?");
+    question(ui, t("What should be added in OBS?"));
     if answers.whole_screen && answers.on_screen {
-        ui.label(muted(
+        ui.label(muted(t(
             "Nothing extra: the screen capture already films what is on your screen.",
-        ));
+        )));
     } else {
-        switch(ui, &mut answers.overlay, "Keyboard and mouse");
+        switch(ui, &mut answers.overlay, t("Keyboard and mouse"));
         switch(
             ui,
             &mut answers.cursor,
-            "Cursor effects, as set on the Cursor page",
+            t("Cursor effects, as set on the Cursor page"),
         );
     }
 
     if host.monitors.len() > 1 {
-        question(ui, "Which screens do you play on?");
+        question(ui, t("Which screens do you play on?"));
         for (i, monitor) in host.monitors.iter().enumerate() {
             let [left, top, right, bottom] = monitor.bounds;
-            let main = if monitor.primary { ", main" } else { "" };
+            let main = if monitor.primary { t(", main") } else { "" };
             let mut on = answers.screens.contains(&i);
             let was = on;
-            let text = format!(
-                "Screen {}  ·  {}×{}{main}",
+            let text = tr!(
+                "Screen {}  ·  {}×{}{}",
                 i + 1,
                 right - left,
-                bottom - top
+                bottom - top,
+                main
             );
             switch(ui, &mut on, &text);
             if on != was {
@@ -129,7 +140,7 @@ fn form(ui: &mut Ui, answers: &mut Answers, host: &HostView) {
     switch(
         ui,
         &mut answers.switch,
-        "Open the new scene in OBS when done",
+        t("Open the new scene in OBS when done"),
     );
 }
 
@@ -147,8 +158,10 @@ impl AppUi {
         let height = ctx.content_rect().height() - 230.0;
         let modal = egui::Modal::new(Id::unique("obs")).show(ctx, |ui| {
             ui.set_width(520.0);
-            ui.label(semibold("Set up OBS", HEADING + 1.0));
-            ui.label(muted("Inlay makes its own scenes; yours stay as they are."));
+            ui.label(semibold(t("Set up OBS"), HEADING + 1.0));
+            ui.label(muted(t(
+                "Inlay makes its own scenes; yours stay as they are.",
+            )));
             egui::ScrollArea::vertical()
                 .max_height(height)
                 .show(ui, |ui| form(ui, &mut setup.answers, host));
@@ -163,7 +176,7 @@ impl AppUi {
                 None => {
                     ui.horizontal_wrapped(|ui| {
                         ui.label(super::glyph(icon::ABOUT, ICON - 4.0, MUTED));
-                        ui.label(muted(format!("First time only. {ENABLE_HINT}")).size(SMALL));
+                        ui.label(muted(tr!("First time only. {}", t(ENABLE_HINT))).size(SMALL));
                     });
                 }
             }
@@ -172,12 +185,12 @@ impl AppUi {
                 ui.spacing_mut().item_spacing.x = S2;
                 let ready = !setup.working && !setup.answers.screens.is_empty();
                 let label = if setup.working {
-                    "Setting up…"
+                    t("Setting up…")
                 } else {
-                    "Set up"
+                    t("Set up")
                 };
                 run = ui.add_enabled(ready, primary(label)).clicked();
-                let cancel = egui::Button::new("Close").min_size(vec2(0.0, CONTROL_HEIGHT));
+                let cancel = egui::Button::new(t("Close")).min_size(vec2(0.0, CONTROL_HEIGHT));
                 close = ui.add(cancel).clicked();
             });
         });

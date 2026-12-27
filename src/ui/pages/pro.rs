@@ -1,6 +1,7 @@
 //! Pro mode: one key or one mouse button set up on its own. The same forms serve the Styles page and
 //! the profile editor's canvas; `node` is a widget table, and only its `keys` / `buttons` change.
 
+use crate::lang::t;
 use egui::Ui;
 use serde_json::{Map, Value, json};
 
@@ -47,14 +48,14 @@ pub(super) fn key_form(
     let old = node["keys"][first].as_object().cloned().unwrap_or_default();
     let mut own = old.clone();
     ui.horizontal(|ui| {
-        ui.label("Text");
+        ui.label(t("Text"));
         let mut text = own
             .get("label")
             .and_then(Value::as_str)
             .unwrap_or_default()
             .to_owned();
         let edit = egui::TextEdit::singleline(&mut text)
-            .hint_text("as printed")
+            .hint_text(t("as printed"))
             .desired_width(150.0);
         if ui.add(edit).changed() {
             if text.is_empty() {
@@ -74,9 +75,9 @@ pub(super) fn key_form(
     ui.add_space(S2);
     let changed = names.iter().any(|n| node["keys"].get(n).is_some());
     let label = if names.len() > 1 {
-        "Back to the style (these keys)"
+        t("Back to the style (these keys)")
     } else {
-        "Back to the style (this key)"
+        t("Back to the style (this key)")
     };
     if ui.add_enabled(changed, egui::Button::new(label)).clicked() {
         clear_own(node, "keys", names);
@@ -85,12 +86,12 @@ pub(super) fn key_form(
 
 /// A button picker and that button's options.
 pub(super) fn button_form(ui: &mut Ui, node: &mut Value, button: &mut usize, forms: &Forms) {
-    ui.label(semibold("One button", HEADING));
+    ui.label(semibold(t("One button"), HEADING));
     egui::ComboBox::from_id_salt("mouse button")
-        .selected_text(BUTTONS[*button])
+        .selected_text(t(BUTTONS[*button]))
         .show_ui(ui, |ui| {
             for (i, name) in BUTTONS.iter().enumerate() {
-                ui.selectable_value(button, i, *name);
+                ui.selectable_value(button, i, t(name));
             }
         });
     let id = format!("Mouse{}", *button + 1);
@@ -120,7 +121,7 @@ pub(super) fn button_form(ui: &mut Ui, node: &mut Value, button: &mut usize, for
     if ui
         .add_enabled(
             changed,
-            egui::Button::new("Back to the style (this button)"),
+            egui::Button::new(t("Back to the style (this button)")),
         )
         .clicked()
     {
